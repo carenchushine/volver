@@ -108,5 +108,6 @@ volver/
 
 ## Documentación de entrega (Image Campus)
 
+- **Presentación en PDF (lista para ver y entregar):** [docs/PRESENTACION_IMAGE_CAMPUS.pdf](docs/PRESENTACION_IMAGE_CAMPUS.pdf)
 - Documento completo en Markdown: [ENTREGA_IMAGE_CAMPUS.md](ENTREGA_IMAGE_CAMPUS.md)
-- Versión editorial lista para guardar como PDF (`Cmd+P` / `Ctrl+P`): [docs/PRESENTACION_IMAGE_CAMPUS.html](docs/PRESENTACION_IMAGE_CAMPUS.html)
+- Fuente HTML imprimible: [docs/PRESENTACION_IMAGE_CAMPUS.html](docs/PRESENTACION_IMAGE_CAMPUS.html)
