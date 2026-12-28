@@ -69,3 +69,13 @@ input:is([type=checkbox],[type=radio]):checked{background:var(--madera);border-c
 #invitar code{background:var(--papel-hondo);color:var(--tinta)}
 #invitar .qr{background:#fff}
 audio{filter:sepia(.3)}
+
+/* Manos (fase 6): dos siluetas semitransparentes en el borde de abajo. Se mueven un poco al girar y respiran despacio. */
+#manos{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden;transition:opacity 1.2s}
+#manos .mano{position:absolute;bottom:-4vh;width:min(26vw,300px);transform:translateX(var(--mx,0));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+#manos .izq{left:-3%}#manos .der{right:-3%}
+#manos svg{display:block;width:100%;height:auto;fill:rgba(236,220,190,.32);filter:blur(1.4px) drop-shadow(0 0 18px rgba(236,220,190,.12));animation:respira 13s ease-in-out infinite alternate}
+#manos .izq svg{rotate:-9deg;animation-delay:-4s}#manos .der svg{rotate:7deg;scale:-1 1}
+body.portada #manos,body.viaja #manos{opacity:0}
+@keyframes respira{0%{transform:translateY(0)}100%{transform:translateY(-1.6%)}}
+@media (prefers-reduced-motion:reduce){#manos svg{animation:none}}

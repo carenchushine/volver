@@ -132,6 +132,10 @@ function indice() {
 }
 $('#b-viajar').onclick = () => { indice(); abrir($('#d-viajar')) }
 $('#b-sonido').onclick = e => { sonido = !sonido; snd.silencio(!sonido); if (!sonido) speechSynthesis?.cancel(); e.target.textContent = 'Sonido: ' + (sonido ? 'sí' : 'no'); e.target.ariaPressed = String(sonido) }
+// Manos: presencia sutil; se puede ocultar y la elección se recuerda
+const manosEl = $('#manos'); let manosSi = localStorage.getItem('volver-manos') !== 'no'
+const pintaManos = () => { manosEl.hidden = !manosSi || PROY; $('#b-manos').textContent = 'Manos: ' + (manosSi ? 'sí' : 'no'); $('#b-manos').ariaPressed = String(manosSi) }
+pintaManos(); $('#b-manos').onclick = () => { manosSi = !manosSi; localStorage.setItem('volver-manos', manosSi ? 'sí' : 'no'); pintaManos() }
 $('#b-ambiente').onclick = e => { ambienteSi = !ambienteSi; snd.ambienteSonido(ambienteSi); e.target.textContent = 'Ambiente: ' + (ambienteSi ? 'sí' : 'no'); e.target.ariaPressed = String(ambienteSi) }
 // relato (texto o voz), compartido por los dos formularios
 function campoRelato(caja) {
@@ -179,7 +183,7 @@ $('#b-invitar').onclick = async () => { abrir($('#d-invitar')); pintarSala(await
 let ant = performance.now(), mirado = -1, tMirada = 0
 function latido(t) {
   requestAnimationFrame(latido); const dt = Math.max(.001, (t - ant) / 1000); ant = t; mundo.teclado?.(Math.min(dt, .1)); if (mundo.deriva) { mundo.mYaw = null; mundo.yaw += dt * .11 }
-  if (cargando) mundo.nieve = 1; mundo.cuadro(dt); if (!sitio) return; rotular(); if (dentro) mandarPose(t); if (PROY || viajando || contando) return
+  if (cargando) mundo.nieve = 1; mundo.cuadro(dt); if (manosSi && !PROY) document.documentElement.style.setProperty('--mx', Math.max(-26, Math.min(26, -mundo.vYaw * 60)).toFixed(1) + 'vh'); if (!sitio) return; rotular(); if (dentro) mandarPose(t); if (PROY || viajando || contando) return
   $$('#etiquetas button').forEach((b, i) => { const p = mundo.enPantalla(i); b.style.display = p ? '' : 'none'; if (p) b.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-115%)` })
   const f = mundo.frente(); if (!dentro || f.d > .22) { mirado = -1; tMirada = 0 } else if (f.i !== mirado) { tMirada += dt; if (tMirada > 1.6) { mirado = f.i; tMirada = 0; mundo.sonar(f.i); snd.timbre() } }
 }
