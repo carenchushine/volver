@@ -156,18 +156,30 @@ export class Mundo {
   }
   centro(i) { return i / (this.sitio?.recuerdos.length || 1) * TAU }
   #ponerTelefonos(n) {
-    for (const t of this.telefonos) { this.lugar.remove(t.o, t.tubo, t.cable); t.cable.geometry.dispose() }
+    for (const t of this.telefonos) { this.lugar.remove(t.o, t.tubo, t.cable, t.apoyo); t.cable.geometry.dispose() }
+    const tipo = REGIONES[this.sitio.recuerdos.find(r => r.region)?.region]?.apoyo || 'poste'
     this.telefonos = this.sitio.recuerdos.map((r, i) => {
       const o = this.mod.telefono.clone(true), a = this.centro(i), d = 2.25, tono = n < 2 ? this.ue.uTonoBase.value : (i + this.ue.uTonoBase.value) % 2, mats = {}
       o.traverse(x => { if (x.isMesh) { const k = x.material.userData.n || x.material.name || 'negro'; x.material = mats[k] ||= Object.assign(this.figura(k, tono), { userData: { n: k } }) } })
       o.scale.setScalar(2.1); o.position.set(Math.sin(a) * d, -.98, -Math.cos(a) * d); o.lookAt(0, -.98, 0); o.rotateY(Math.PI)
-      const pie = new THREE.Mesh(new THREE.CylinderGeometry(.006, .012, .3, 10).translate(0, -.15, 0), mats.gris); o.add(pie); const plato = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .008, 40).translate(0, -.005, 0), mats.blanco); o.add(plato)
-      this.lugar.add(o); o.updateMatrixWorld(true)
+      if (tipo === 'poste') o.add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .012, .3, 10).translate(0, -.15, 0), mats.gris)); const plato = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .008, 40).translate(0, -.005, 0), mats.blanco); o.add(plato)
+      this.lugar.add(o); o.updateMatrixWorld(true); const apoyo = this.#apoyo(tipo, o.position.x, o.position.y, o.position.z, o.rotation.y)
       const tubo = o.getObjectByName('tel_tubo'), casa = tubo.matrixWorld.clone(); this.lugar.attach(tubo)
       const caja = new THREE.Mesh(new THREE.BoxGeometry(.34, .32, .34).translate(0, .1, 0), new THREE.MeshBasicMaterial()); caja.visible = false; caja.userData.i = i; o.add(caja)
       const cable = new THREE.Mesh(new THREE.BufferGeometry(), mats.negro); cable.frustumCulled = false; this.lugar.add(cable)
-      const t = { i, o, tubo, casa, cable, caja, mats, disco: o.getObjectByName('tel_disco'), giro: 0, mGiro: 0, luz: 0, suena: 0, arriba: 0 }; this.#cable(t); return t
+      const t = { i, o, tubo, casa, cable, caja, apoyo, mats, disco: o.getObjectByName('tel_disco'), giro: 0, mGiro: 0, luz: 0, suena: 0, arriba: 0 }; this.#cable(t); return t
     })
+  }
+  // Lo que sostiene el teléfono: desde el suelo (0,63 más abajo que su base) hasta la base del aparato.
+  #apoyo(tipo, x, base, z, ry) {
+    const g = new THREE.Group(), suelo = base - .63, alt = base - suelo
+    const pieza = (geo, k, px, py, pz) => { const m = new THREE.Mesh(geo, this.figura(k)); m.position.set(px, py, pz); g.add(m) }
+    if (tipo === 'poste') pieza(new THREE.CylinderGeometry(.035, .045, alt, 10), 'negro', 0, suelo + alt / 2, 0)
+    else if (tipo === 'mesa') { pieza(new THREE.BoxGeometry(.9, .05, .6), 'negro', 0, base - .035, 0); for (const [px, pz] of [[-.4, -.25], [.4, -.25], [-.4, .25], [.4, .25]]) pieza(new THREE.BoxGeometry(.05, alt - .05, .05), 'negro', px, suelo + (alt - .05) / 2, pz) }
+    else if (tipo === 'banco') { pieza(new THREE.BoxGeometry(.7, .06, .3), 'negro', 0, base - .03, 0); for (const px of [-.3, .3]) pieza(new THREE.BoxGeometry(.06, alt - .06, .26), 'negro', px, suelo + (alt - .06) / 2, 0) }
+    else if (tipo === 'caja') pieza(new THREE.BoxGeometry(.6, alt, .6), 'negro', 0, suelo + alt / 2, 0)
+    else if (tipo === 'tronco') pieza(new THREE.CylinderGeometry(.24, .28, alt, 14), 'negro', 0, suelo + alt / 2, 0)
+    g.position.set(x, 0, z); g.rotation.y = ry; this.lugar.add(g); return g
   }
   #cable(t) {
     const a = t.o.localToWorld(new THREE.Vector3(-.115, .02, .05)), b = t.tubo.localToWorld(new THREE.Vector3(-.113, -.03, 0)), N = 150, pts = [], L = a.distanceTo(b), cae = .16 + .12 * L, v = new THREE.Vector3()
