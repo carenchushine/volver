@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Volver — Presentación de Proyecto | Image Campus</title>
+  <style>
+    :root {
+      --bg: #faf8f5;
+      --ink: #1a1816;
+      --muted: #5a544e;
+      --accent: #a62626;
+      --line: #e2dcd4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.62;
+      font-size: 15px;
+    }
+    .page {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 48px 40px 72px;
+      background: #fff;
+      box-shadow: 0 2px 24px rgba(0, 0, 0, 0.06);
+    }
+    .print-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: #181615;
+      color: #f5efe6;
+      font-size: 13px;
+    }
+    .print-bar button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cover {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 28px;
+      margin-bottom: 32px;
+    }
+    .kicker {
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-size: 42px;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .subtitle {
+      font-size: 18px;
+      color: var(--muted);
+      margin: 0 0 22px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px 24px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .meta-grid strong { color: var(--ink); }
+    figure {
+      margin: 24px 0;
+    }
+    figure img {
+      width: 100%;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      display: block;
+    }
+    figcaption {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 32px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+    }
+    h3 {
+      font-size: 15px;
+      margin: 18px 0 6px;
+      color: var(--accent);
+    }
+    ul, ol { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .two-img {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 20px 0;
+    }
+    .callout {
+      background: #f7f4ef;
+      border-left: 3px solid var(--accent);
+      padding: 12px 16px;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      background: #f2eee8;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    @media print {
+      body { background: #fff; font-size: 11pt; }
+      .print-bar { display: none; }
+      .page { box-shadow: none; padding: 0; max-width: 100%; }
+      h2 { page-break-after: avoid; }
+      figure, .callout { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <span><strong>Volver</strong> — Presentación de Proyecto (Image Campus · Guía Rodrigo Alonso)</span>
+    <button onclick="window.print()">Guardar como PDF / Imprimir</button>
+  </div>
+
+  <main class="page">
+    <section class="cover">
+      <div class="kicker">Image Campus · IA para Producción Multimedia</div>
+      <h1>Volver</h1>
+      <p class="subtitle">Espacio inmersivo 3D de fotografías, geografía argentina y relatos orales</p>
+      <div class="meta-grid">
+        <div><strong>Autora:</strong> Caren Alegre</div>
+        <div><strong>Año:</strong> 2026</div>
+        <div><strong>Tipo de proyecto:</strong> Instalación web 3D interactiva y proyectable</div>
+        <div><strong>Contacto:</strong> alegrecaren@gmail.com</div>
+        <div><strong>Repositorio:</strong> github.com/carenchushine/volver</div>
+        <div><strong>Estado:</strong> Prototipo funcional local-first</div>
+      </div>
+    </section>
+
+    <figure>
+      <img src="../publico/ejemplos/molino.jpg" alt="Escena de ejemplo Campo del molino en Volver" />
+      <figcaption>Imagen representativa: escena «Campo del molino» (región Pampa, 1948), generada proceduralmente en Blender para el prototipo.</figcaption>
+    </figure>
+
+    <h2>1. Introducción (motivaciones y justificación)</h2>
+    <p><em>Volver</em> surge del deseo de transformar el archivo fotográfico familiar y comunitario en un territorio habitable. En nuestra relación cotidiana con las imágenes, las fotografías suelen quedar encerradas en carpetas digitales o álbumes cerrados, separadas de las voces, los lugares y las atmósferas que les dieron sentido. Este proyecto propone revertir ese aislamiento: convertir cada foto o video en una sala tridimensional envolvente que se puede recorrer, escuchar y compartir en vivo.</p>
+    <p>Frente a plataformas en la nube que centralizan datos personales, la obra adopta una postura <strong>local-first</strong>: todo vive en la computadora que abre la sala, sin dependencias externas ni envío de recuerdos a servidores de terceros. Al mismo tiempo, combina gráficos 3D en tiempo real (Three.js), generación procedural de paisajes, climas y modelos (Blender/Python), y herramientas de proyección capaces de escalar desde una pantalla personal hasta una instalación espacial multipared o 360°.</p>
+
+    <h2>2. Descripción breve</h2>
+    <p><em>Volver</em> es una <strong>instalación web interactiva y proyectable</strong> que convierte fotografías y videos en salas 3D habitables organizadas por lugar, época y región argentina. Al ingresar, el espectador puede recorrer el archivo desde una videoteca o sumergirse en un <strong>mapa submarino de puertas</strong> —donde cada puerta lleva pintado su año y su color indica si posee relatos orales (rojo) o permanece en silencio (gris)— para elegir a qué recuerdo entrar.</p>
+    <p>Dentro de cada sala, la imagen envuelve al visitante: se puede girar 360° con mouse, teclado, pantalla táctil o giroscopio, mientras el cielo, el clima procedural y el paisaje sonoro se adaptan a la región geográfica. Un <strong>teléfono de disco virtual</strong> apoyado sobre un elemento del lugar (poste, mesa, banco, caja o tronco) permite escuchar la historia de esa foto en hasta nueve voces distintas, mediante grabaciones reales o síntesis de voz local.</p>
+    <p>Al cambiar de fecha, un <strong>viaje temporal</strong> traslada al espectador en vehículos de época acordes al año del recuerdo (carreta, sulky, Kombi o Volkswagen Gol de los noventa). La pieza ofrece tres modos de proyección y una <strong>sala compartida por código QR</strong> para que el público sume nuevas fotos y relatos desde sus celulares en la misma red Wi-Fi.</p>
+
+    <h2>3. Objetivos</h2>
+    <h3>Objetivos generales</h3>
+    <ul>
+      <li>Reflexionar sobre la fotografía y el video doméstico como espacios habitables de memoria colectiva.</li>
+      <li>Explorar el cruce entre web local-first, gráficos 3D en tiempo real y proyección expandida en la narración audiovisual.</li>
+      <li>Propiciar una experiencia participativa donde el público sea coautor del archivo oral durante la exhibición.</li>
+    </ul>
+    <h3>Objetivos específicos</h3>
+    <ul>
+      <li>Implementar una aplicación web 3D sin dependencias externas que funcione de forma autónoma y privada en red local.</li>
+      <li>Integrar una cartografía de 13 regiones y 24 provincias argentinas con clima procedural determinístico y paisaje sonoro propio.</li>
+      <li>Desarrollar un mapa submarino de puertas con niveles de profundidad y transiciones temporales con vehículos 3D de época.</li>
+      <li>Proveer salidas de proyección (pantalla única, 360° 2:1 y multipared de 2 a 8 proyectores) e invitación por QR en vivo.</li>
+    </ul>
+
+    <h2>4. Memoria conceptual</h2>
+    <ol>
+      <li><strong>La fotografía expandida como lugar:</strong> varias fotografías de un mismo sitio comparten una sola sala, ocupando distintos tramos de la vuelta y reconstruyendo un territorio común.</li>
+      <li><strong>Memoria sumergida y díptico rojo/gris:</strong> el mapa submarino de puertas propone bucear en el archivo; el rojo señala recuerdos con voz y el gris los que aún esperan ser contados.</li>
+      <li><strong>Polifonía oral en el teléfono de disco:</strong> marcar distintos números en el teléfono virtual revela que un mismo día puede recordarse de maneras diferentes.</li>
+      <li><strong>Geografía afectiva y clima determinístico:</strong> cada región argentina define cielo, suelo, vegetación, viento, lluvia o niebla con una semilla fija por foto, sin APIs externas.</li>
+      <li><strong>Estética de archivo doméstico (VHS / CRT):</strong> tipografía <code>VT323</code>, OSD <code>PLAY ▶</code>, filtro opcional de televisor de tubo y vehículos de época anclan la experiencia digital en la cultura material cotidiana.</li>
+    </ol>
+
+    <h2>5. Desarrollo del proyecto</h2>
+    <div class="two-img">
+      <figure style="margin:0"><img src="../publico/ejemplos/monte.jpg" alt="Camino del monte 1908" /><figcaption>Camino del monte (1908 · Carreta · Monte y sierras)</figcaption></figure>
+      <figure style="margin:0"><img src="../publico/ejemplos/costa.jpg" alt="La costa 1994" /><figcaption>La costa (1994 · VW Gol de los 90 · Costa atlántica)</figcaption></figure>
+    </div>
+    <ul>
+      <li><strong>Servidor local-first (<code>servidor.mjs</code>):</strong> Node.js nativo sin dependencias, persistencia en <code>datos/</code>, streaming de video por rangos HTTP, sincronización en vivo por SSE (<code>/api/vivo</code>) y sala Wi-Fi por QR con HTTPS local vía OpenSSL.</li>
+      <li><strong>Escena 3D y clima (<code>mundo.js</code>, <code>paisaje.js</code>, <code>clima.mjs</code>, <code>regiones.mjs</code>):</strong> Three.js empaquetado localmente, 13 regiones, 24 provincias, clima procedural y vehículos 3D.</li>
+      <li><strong>Mapa submarino (<code>puertas.js</code>, <code>nadadora.glb</code>):</strong> salón bajo el agua con tres niveles de profundidad y puertas fechadas.</li>
+      <li><strong>Voces, importación y proyección (<code>app.js</code>, <code>sonido.js</code>, <code>importar.js</code>):</strong> hasta 9 voces por foto, importador de carpetas de fotos y videos, proyección pantalla/360°/multipared y piloto automático a los 40 segundos.</li>
+      <li><strong>Taller procedural (<code>taller/*.py</code>):</strong> scripts de Blender en Python que generan <code>modelos.glb</code>, <code>nadadora.glb</code> y las 5 escenas de ejemplo.</li>
+    </ul>
+
+    <h2>6. Plan de realización <em>(sin presupuesto)</em></h2>
+    <div class="callout">
+      <strong>Estado inicial verificado:</strong> prototipo funcional completo publicado en GitHub (<code>carenchushine/volver</code>), con lanzadores para macOS, Windows y Linux y cero dependencias externas.
+    </div>
+    <ul>
+      <li><strong>Fases 1 a 4 (completadas):</strong> servidor local-first y seguridad; cartografía regional, clima, vehículos y teléfonos; mapa submarino, estética VHS/CRT e importador de carpetas/videos; empaquetado multiplataforma y dossier académico.</li>
+      <li><strong>Fase 5 (proyección e IA generativa):</strong> integración futura con flujos locales de <strong>ComfyUI</strong> (Módulos 5 y 6) para <em>outpainting</em> 360° de fotos históricas y montaje en sala con proyector, parlantes y participación por QR.</li>
+      <li><strong>Recursos propios:</strong> prototipo operativo, código fuente, scripts de Blender y computadora portátil para operación y proyección.</li>
+      <li><strong>Necesidades de montaje:</strong> proyector(es) o pantalla de gran formato, audio amplificado, luz controlada y red Wi-Fi local.</li>
+    </ul>
+
+    <h2>7. Notas y Bibliografía</h2>
+    <ul>
+      <li>Alonso, Rodrigo. <em>Presentación de Proyectos — Guía Tentativa</em>. Image Campus.</li>
+      <li>Ramirez, Rodrigo. <em>IA para Producción Multimedia — Módulos 5 y 6 (ComfyUI y Ecosistema Generativo)</em>. Image Campus, 2026.</li>
+      <li>Documentación oficial de Three.js, Blender Python API, Web Audio API, Web Speech API y Node.js.</li>
+    </ul>
+
+    <h2>8. Anexo técnico</h2>
+    <ul>
+      <li><strong>Ejecución:</strong> Node.js ≥ 18 — doble clic en <code>Abrir Volver.command</code> (macOS), <code>Abrir Volver.bat</code> (Windows), <code>./abrir-volver.sh</code> (Linux) o <code>npm start</code>. Abre <code>http://localhost:4170</code>.</li>
+      <li><strong>Seguridad y privacidad:</strong> CSP con hash SHA-256, validación de origen/host, cookies <code>HttpOnly</code>, permisos <code>0o600</code>/<code>0o700</code> y síntesis de voz 100 % local.</li>
+      <li><strong>Controles:</strong> flechas o arrastre para girar; <code>W A S D</code> para caminar; <code>Q</code>/<code>E</code> para subir/bajar en el mapa submarino; <code>Escape</code> para colgar.</li>
+    </ul>
+  </main>
+</body>
+</html>

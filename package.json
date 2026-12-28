@@ -1,0 +1,17 @@
+{
+  "name": "volver",
+  "version": "1.0.0",
+  "description": "Espacio inmersivo 3D para fotografías, videos y relatos orales — local-first, proyectable y sin dependencias.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node servidor.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/carenchushine/volver.git"
+  }
+}
