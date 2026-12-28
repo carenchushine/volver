@@ -1,0 +1,75 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Volver</title>
+<link rel="stylesheet" href="./estilo.css"><script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script><script src="./demo.js"></script><script type="module" src="./app.js"></script></head>
+<body class="lobby"><canvas id="lienzo" aria-label="Espacio de recuerdos en 3D. Arrastra o usa las flechas para girar."></canvas>
+<div id="osd" aria-hidden="true"><span id="osd-estado">PLAY<i></i></span><span id="osd-fecha"></span><span id="osd-lugar"></span></div>
+<main id="videoteca" aria-label="Salas de recuerdos">
+<header><h1>Volver</h1><p id="vt-sub">Cargando…</p><p class="leyenda"><span class="r">Rojo: tiene voz</span><span class="g">Gris: en silencio</span></p><button type="button" class="de-carpeta" hidden></button></header>
+<div class="filtros"><div id="album-vistas" role="group" aria-label="Organizar por"></div><div id="album-filtro" role="group" aria-label="Mostrar solo"></div></div>
+<div id="indice"></div>
+<p class="vt-pie solo-local"><button type="button" id="ejemplos" hidden></button></p>
+</main>
+<section id="mapa" hidden aria-label="Mapa de puertas"><canvas id="lienzo-mapa" aria-label="Salón bajo el agua con una puerta por sala"></canvas>
+<header><h1>Volver</h1><p id="mapa-ayuda">Nada con la rueda, las flechas o arrastrando. Q y E suben y bajan. Toca una puerta para entrar.</p></header>
+<details id="mapa-menu"><summary>☰ Menú</summary><div>
+<button id="mapa-sumar">+ Sumar fotos o videos</button><button class="de-carpeta" hidden></button><button id="mapa-volver">▦ Videoteca</button><button id="mapa-ambiente" type="button">Ambiente: sí</button>
+<p class="leyenda"><span class="r">Rojo: tiene voz</span><span class="g">Gris: en silencio</span></p>
+<p>Ir a un año</p><nav id="mapa-puertas" aria-label="Puertas por año"></nav></div></details>
+<span class="rot izq" aria-hidden="true">PLAY ▶</span><span class="rot der"></span>
+<div id="mapa-niveles" role="group" aria-label="Nivel del agua"><button type="button" data-n="2" aria-label="Subir a la superficie" title="Superficie">▲</button><button type="button" data-n="1" aria-label="Aguas medias" title="Aguas medias">●</button><button type="button" data-n="0" aria-label="Bajar al fondo" title="Fondo">▼</button></div>
+<div id="mapa-pie"><button id="mapa-abrir" hidden></button><button id="mapa-saltar" hidden>Llegar ya</button></div></section>
+<button id="b-atras">◀◀ Volver</button>
+<p id="rotulo" aria-live="polite"></p>
+<button type="button" id="b-fecha" hidden>✎ Cambiar fecha</button>
+<form id="ed-fecha" novalidate hidden><label>Año o fecha<input name="fecha" maxlength="10" autocomplete="off" inputmode="numeric" placeholder="1987 o 14/03/1987"></label><button class="lleno">Guardar</button><button type="button" id="fecha-no">Cancelar</button><p class="error" role="alert"></p></form>
+<nav id="linea" aria-label="Recuerdos por año"></nav>
+<button class="puerta" id="puerta-ant" hidden></button><button class="puerta" id="puerta-sig" hidden></button>
+<div id="etiquetas"></div>
+<div id="video-ctl" hidden><button id="v-play">▶ Ver video</button><input type="range" id="v-avance" min="0" max="1000" value="0" aria-label="Avance del video"><span id="v-tiempo"></span></div>
+<section id="relato" hidden aria-label="Historia de la foto"><p id="subtitulo" aria-live="polite"></p><div class="mesa"><div id="voces" role="group" aria-label="Elegir quién cuenta"></div><div class="fila"><span id="fuente"></span><button id="otra-voz">Sumar otra voz</button><button id="colgar" class="lleno">Colgar</button></div></div></section>
+<div id="velo"></div>
+<div id="cartel" hidden><span></span><b></b></div>
+<section id="trayecto" hidden><p id="trayecto-txt"></p><button id="llegar">Llegar ya</button></section>
+<div id="aviso" role="status" hidden><p></p><button class="lleno">Ir a verla</button></div>
+<button type="button" id="b-mas" aria-controls="barra">⋯ Más</button>
+<nav id="barra" aria-label="Acciones"><button id="b-sumar" class="lleno">Sumar una foto</button><button id="b-importar">Importar</button><button id="b-mapa">Mapa de puertas</button><button id="b-viajar">Salas</button><button id="b-proyectar">Proyectar</button><button id="b-invitar" hidden>Invitar</button><button id="b-giro" hidden>Girar con el teléfono</button><button id="b-sonido" aria-pressed="true">Sonido: sí</button><button id="b-ambiente" aria-pressed="true">Ambiente: sí</button><button id="b-clima" aria-pressed="true">Clima: sí</button><button id="b-crt" aria-pressed="true">TV: sí</button></nav>
+
+<dialog id="d-sumar"><form novalidate><header><h2>Sumar una foto</h2><button type="button" class="cerrar">Cerrar</button></header>
+<div class="cuerpo"><button type="button" id="ir-importar">Importar varias fotos o videos</button><div class="toma"><video playsinline muted hidden></video><img alt="Tu foto" hidden><p class="vacio">Todavía no hay foto</p></div>
+<div class="fila toma-b"><button type="button" id="abrir-camara">Abrir la cámara</button><button type="button" id="disparar" class="lleno" hidden>Tomar la foto</button><label class="boton">Elegir un archivo<input type="file" id="archivo" accept="image/*"></label></div>
+<label class="linea" id="l-360" hidden><input type="checkbox" name="es360"> Es una foto 360 completa</label>
+<div class="dos"><label>Lugar<input name="lugar" maxlength="80" list="lugares" autocomplete="off"><datalist id="lugares"></datalist></label><label>Año o fecha<input name="fecha" maxlength="10" inputmode="numeric" placeholder="1987 o 14/03/1987" autocomplete="off"></label></div>
+<label>Evento o etiqueta (opcional)<input name="evento" maxlength="60" list="eventos" autocomplete="off" placeholder="Casamiento, cumpleaños, viaje…"></label>
+<label>Provincia (opcional)<select name="provincia"><option value="">Sin provincia</option></select></label>
+<label>Región de la foto<select name="region" required><option value="">Elige una región</option></select></label>
+<div class="de-relato"></div><p class="nota">La foto y la historia se guardan en esta computadora. Las ve quien entre a esta sala.</p></div>
+<footer><p class="error" role="alert"></p><button class="lleno">Sumar la foto</button></footer></form></dialog>
+
+<datalist id="eventos"></datalist>
+<dialog id="d-importar"><form novalidate><header><h2>Importar</h2><button type="button" class="cerrar">Cerrar</button></header>
+<div class="cuerpo"><p class="nota">Elige una carpeta (por ejemplo «referencias/fotos» en el Escritorio) o varios archivos. La fecha se lee de la foto cuando la trae.</p>
+<div class="fila"><label class="boton" id="l-carpeta">Elegir carpeta<input type="file" id="imp-carpeta" webkitdirectory multiple></label><label class="boton">Elegir fotos y videos<input type="file" id="imp-archivos" accept="image/*,video/*" multiple></label></div>
+<p id="imp-resumen" aria-live="polite"></p><ul id="imp-lista"></ul>
+<p class="nota">Lo de abajo se aplica a todo lo marcado. Si son ocasiones distintas, impórtalas por tandas.</p>
+<div class="dos"><label>Lugar<input name="lugar" maxlength="80" list="lugares" autocomplete="off"></label><label>Evento o etiqueta<input name="evento" maxlength="60" list="eventos" autocomplete="off"></label></div>
+<label>Provincia (opcional)<select name="provincia"><option value="">Sin provincia</option></select></label>
+<label>Región<select name="region"><option value="">Elige una región</option></select></label>
+<label>Quién las suma<input name="persona" maxlength="60" autocomplete="off"></label></div>
+<footer><p class="error" role="alert"></p><button class="lleno">Importar</button></footer></form></dialog>
+
+<dialog id="d-etiquetas"><form novalidate><header><h2>Etiquetar</h2><button type="button" class="cerrar">Cerrar</button></header>
+<div class="cuerpo"><label>Lugar<input name="lugar" maxlength="80" list="lugares" autocomplete="off"></label><label>Año o fecha<input name="fecha" maxlength="10" autocomplete="off"></label><label>Evento o etiqueta<input name="evento" maxlength="60" list="eventos" autocomplete="off"></label><label>Provincia (opcional)<select name="provincia"><option value="">Sin provincia</option></select></label><label>Región<select name="region"><option value="">Elige una región</option></select></label></div>
+<footer><p class="error" role="alert"></p><button class="lleno">Guardar</button></footer></form></dialog>
+
+<dialog id="d-voz"><form novalidate><header><h2>Sumar otra voz</h2><button type="button" class="cerrar">Cerrar</button></header><div class="cuerpo"><p>Cuenta tu versión de esta foto. Quien descuelgue podrá elegir a quién escuchar.</p><div class="de-relato"></div></div><footer><p class="error" role="alert"></p><button class="lleno">Sumar la voz</button></footer></form></dialog>
+<template id="t-relato"><label>Quién cuenta<input name="persona" maxlength="60" autocomplete="off"></label><label>La historia<textarea name="texto" rows="4" maxlength="4000"></textarea></label><div class="fila grabar"><button type="button" class="g-voz">Grabar con la voz</button><span class="g-estado"></span><audio controls hidden></audio></div></template>
+
+<dialog id="d-proyectar"><form method="dialog"><header><h2>Proyectar</h2><button type="button" class="cerrar">Cerrar</button></header><div class="cuerpo">
+<label class="op"><input type="radio" name="salida" value="pantalla" checked><span><b>Un proyector o una tele</b>Se abre una ventana limpia para llevar a la otra pantalla.</span></label>
+<label class="op"><input type="radio" name="salida" value="360"><span><b>Imagen 360 completa</b>Toda la vuelta en una imagen de 2 a 1, para domos, proyectores 360 o programas de mapping.</span></label>
+<label class="op"><input type="radio" name="salida" value="pared"><span><b>Varias paredes</b>Una ventana por proyector. Juntas forman la vuelta.</span></label>
+<div class="dos" id="paredes" hidden><label>Proyectores<input type="number" name="paredes" min="2" max="8" value="3"></label><label>Grados que cubren entre todos<input type="number" name="arco" min="60" max="360" value="270"></label></div>
+<label class="linea"><input type="checkbox" id="dirigir" checked> La proyección sigue lo que hago en esta ventana</label><p class="nota">Si no tocas nada durante 40 segundos, la proyección recorre sola las fotos y descuelga los teléfonos.</p></div><footer><p class="error" role="alert"></p><button type="button" id="abrir-proyeccion" class="lleno">Abrir la proyección</button></footer></form></dialog>
+
+<dialog id="d-invitar"><header><h2>Invitar</h2><button type="button" class="cerrar">Cerrar</button></header><div class="cuerpo" id="invitar"></div></dialog>
+<section id="telon" hidden><p id="telon-txt"></p><button class="lleno">Empezar a pantalla completa</button></section>
+</body></html>
