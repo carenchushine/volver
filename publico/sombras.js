@@ -17,6 +17,22 @@ void main(){ vUv=uv; vec3 d=position; float h=texture2D(uHondo,uv).r;
   float baja=max(-d.y,.0001); float piso=1.6/baja; R=min(R,mix(R,piso,smoothstep(.12,.3,baja)));
   R*=mix(1.6,1.,uForma);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(d*R,1.); }`
+// La foto como copia de papel: plana, entera, con borde. Gris o rojo como en la cinta; recupera su color al descolgar.
+export const laminaV = /* glsl */`
+varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
+export const laminaF = /* glsl */`
+uniform sampler2D uImg; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uI,uAsp; varying vec2 vUv; ${comun}
+void main(){
+  vec2 b=vec2(.018/uAsp,.018); vec2 q=(vUv-b)/(1.-2.*b); float dentro=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);
+  float tn=uN<1.5?uTonoBase:mod(uI+uTonoBase,2.);
+  vec3 f=texture2D(uImg,clamp(q,0.,1.)).rgb; float l=clamp((brillo(f)-.5)*1.08+.5,0.,1.)*.82;
+  float mia=(uVozI<-.5)?0.:(1.-step(.5,abs(uI-uVozI)))*uVoz;
+  vec3 col=mix(tono(l,tn),f*.96,mia*.95);
+  col*=1.-.28*(uVozI<-.5?0.:uVoz*(1.-mia/max(uVoz,.001)));
+  col=mix(vec3(.80,.77,.70),col,dentro);
+  float llega=step(uForma*1.3,hash(floor(vUv*vec2(160.*uAsp,160.)))*.5+ruido(vUv*vec2(9.,5.))*.5+.02);
+  col=mix(col,vec3(hash(vUv*700.+uT)*.5),llega*(1.-step(.999,uForma)));
+  gl_FragColor=vec4(col,mix(tn,tn*.5,mia)); }`
 export const esferaF = /* glsl */`
 uniform sampler2D uFoto,uMasc; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uFx; varying vec2 vUv; ${comun}
 void main(){
@@ -102,11 +118,12 @@ uniform sampler2D uA; uniform vec2 uD; uniform float uUmbral; uniform vec2 uCort
 vec4 m(vec2 u){ if(uCorte.x>.5) u.x=vUv.x<.5?min(u.x,.496):max(u.x,.504); if(uCorte.y>.5) u.y=vUv.y<.5?min(u.y,.496):max(u.y,.504); vec4 c=texture2D(uA,u); if(uUmbral>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); c.rgb=vec3(smoothstep(uUmbral,1.,l)); c.a*=c.r; } return c; }
 void main(){ vec4 s=m(vUv)*.2; for(int i=1;i<=5;i++){ float f=float(i); float w=.2*exp(-f*f*.09); s+=(m(vUv+uD*f)+m(vUv-uD*f))*w*.72; } gl_FragColor=s*.62; }`
 export const cintaF = /* glsl */`
-uniform sampler2D uA,uH1,uH2; uniform float uT,uNieve,uBlanco,uBarrido,uFx,uVin; uniform vec2 uRes,uCorte; uniform vec3 uReg; uniform float uRegK; varying vec2 vUv; ${comun}
+uniform sampler2D uA,uH1,uH2; uniform float uT,uNieve,uBlanco,uBarrido,uFx,uVin; uniform vec2 uRes,uCorte; uniform vec3 uReg; uniform float uRegK; uniform vec4 uClima; uniform vec2 uCl2; uniform float uAgua; varying vec2 vUv; ${comun}
 vec3 lee(vec2 u){ if(uCorte.x>.5) u.x=vUv.x<.5?min(u.x,.499):max(u.x,.501); return texture2D(uA,u).rgb; }
 void main(){ vec2 u=vUv; float t=floor(uT*mix(8.,18.,uFx)); vec2 px=vec2(u.x*uRes.x/uRes.y,u.y)*480.; float fila=floor(px.y);
   u.x+=(ruido(vec2(fila*.06,uT*2.))-.5)*.0022*uFx+(hash(vec2(fila,t))-.5)*.0009;
   float banda=smoothstep(.03,0.,abs(vUv.y-fract(uT*.043)*1.3+.15)); u.x+=banda*(hash(vec2(fila,t+3.))-.5)*.010*uFx;
+  u+=vec2(sin(vUv.y*13.+uT*2.1),sin(vUv.x*10.+uT*1.6))*.009*uAgua; // nadar: la imagen ondula
   vec3 c;
   if(uBarrido>.004){ c=vec3(0.); float s=0.; for(int i=0;i<18;i++){ float f=(float(i)/17.-.5); float w=1.-abs(f); c+=lee(vec2(clamp(u.x+f*uBarrido*(.55+.5*hash(vec2(fila,t))),.001,.999),u.y))*w; s+=w; } c/=s; c=mix(c,c*1.5,uBarrido); }
   else { float o=.0013; vec3 a=lee(u-vec2(o,0.)),b=lee(u),d=lee(u+vec2(o,0.)); c=vec3(a.r*.6+b.r*.4,(a.g+b.g*2.+d.g)*.25,d.b*.6+b.b*.4); }
@@ -120,4 +137,19 @@ void main(){ vec2 u=vUv; float t=floor(uT*mix(8.,18.,uFx)); vec2 px=vec2(u.x*uRe
   float ray2=(1.-smoothstep(0.,.0012,abs(vUv.x-hash(vec2(floor(uT*.7),2.)))))*step(.72,hash(vec2(floor(uT*.7),5.)))*.16; c+=ray2*uFx;
   float n=hash(floor(px*vec2(.7,1.))+t*3.3); vec3 nieve=mix(vec3(.10,.10,.20),vec3(.72,.76,.98),n*n*1.15); nieve*=.75+.5*smoothstep(.2,.0,abs(vUv.x-fract(uT*.6))); c=mix(c,nieve,uNieve*.42);
   float bl=smoothstep(uBlanco*.75-.08,uBlanco*.75-.14,abs(vUv.y-.5))*step(.01,uBlanco); c=mix(c,vec3(1.,.995,.98),bl);
-  vec2 q=vUv-.5; c=mix(c,c*uReg,uRegK); c*=1.-uVin*dot(q,q)*.62; c=max(c,vec3(.062,.058,.072)+.022*(hash(px+t)-.5)); gl_FragColor=vec4(c,1.); }`
+  vec2 q=vUv-.5; c=mix(c,c*uReg,uRegK);
+  // clima: nubes que pasan, niebla en el horizonte, lluvia en velo, viento en partículas, noche y sol. Suave: no tapa la foto.
+  float nub=uClima.x, llu=uClima.y, nie=uClima.z, vie=uClima.w, noc=uCl2.x, sol=uCl2.y;
+  c*=1.-nub*(.10+.16*ruido(vec2(vUv.x*3.,vUv.y*1.5)+vec2(uT*.004,0.)));
+  float cl_franja=exp(-pow((vUv.y-.5)/.22,2.)); c=mix(c,vec3(.6,.6,.64)*(.55+.45*brillo(c)),nie*cl_franja*.45);
+  float cl_col=floor(px.x*.35); float cl_cae=fract(vUv.y+uT*(.5+hash(vec2(cl_col,7.))*.8)+hash(vec2(cl_col,1.)));
+  c+=smoothstep(.985,1.,cl_cae)*step(hash(vec2(cl_col,floor(uT*1.5))),llu*.6)*llu*.2;
+  c+=smoothstep(.78,1.,ruido(vec2(px.y*.02,px.x*.004-uT*3.)))*vie*.09;
+  c=mix(c,c*vec3(.55,.66,1.1)+vec3(0.,0.,.03),noc*.6); c*=1.+sol*.035;
+  // bajo el agua: azul, reflejos que se mueven y burbujas que suben
+  c=mix(c,c*vec3(.45,.82,1.08)+vec3(0.,.035,.09),uAgua);
+  c+=pow(ruido(vec2(vUv.x*9.+uT*.5,vUv.y*7.-uT*.35))*ruido(vec2(vUv.x*6.-uT*.4,vUv.y*11.)),2.)*.35*uAgua;
+  vec2 ag=vec2(px.x+sin(px.y*.03+uT*2.)*5.,px.y-uT*80.); vec2 celda=floor(ag/52.); float azar=hash(celda);
+  float aro=abs(length(mod(ag,52.)-26.-(vec2(hash(celda+2.),hash(celda+5.))-.5)*24.)-(3.+azar*7.));
+  c+=(1.-smoothstep(.6,1.8,aro))*step(.84,azar)*.55*uAgua;
+  c*=1.-uVin*dot(q,q)*.62; c=max(c,vec3(.062,.058,.072)+.022*(hash(px+t)-.5)); gl_FragColor=vec4(c,1.); }`

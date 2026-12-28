@@ -70,12 +70,27 @@ input:is([type=checkbox],[type=radio]):checked{background:var(--madera);border-c
 #invitar .qr{background:#fff}
 audio{filter:sepia(.3)}
 
-/* Manos (fase 6): dos siluetas semitransparentes en el borde de abajo. Se mueven un poco al girar y respiran despacio. */
-#manos{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden;transition:opacity 1.2s}
-#manos .mano{position:absolute;bottom:-4vh;width:min(26vw,300px);transform:translateX(var(--mx,0));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
-#manos .izq{left:-3%}#manos .der{right:-3%}
-#manos svg{display:block;width:100%;height:auto;fill:rgba(236,220,190,.32);filter:blur(1.4px) drop-shadow(0 0 18px rgba(236,220,190,.12));animation:respira 13s ease-in-out infinite alternate}
-#manos .izq svg{rotate:-9deg;animation-delay:-4s}#manos .der svg{rotate:7deg;scale:-1 1}
-body.portada #manos,body.viaja #manos{opacity:0}
-@keyframes respira{0%{transform:translateY(0)}100%{transform:translateY(-1.6%)}}
-@media (prefers-reduced-motion:reduce){#manos svg{animation:none}}
+/* Letra de videocinta, gruesa, en toda la interfaz */
+:root{--serif:Cinta,'Andale Mono',monospace}
+html,body{font-size:clamp(20px,1.1vw + 11px,31px);letter-spacing:.03em;-webkit-text-stroke:.035em currentColor}
+button,.boton,input,select,textarea{-webkit-text-stroke:.035em currentColor;letter-spacing:.04em}
+button,.boton,h2,h3,legend{text-transform:uppercase}
+button,.boton,h2,legend{text-shadow:.055em 0 rgba(203,42,28,.6),-.055em 0 rgba(30,180,190,.45)}
+button,.boton{border-radius:2px;box-shadow:3px 3px 0 rgba(0,0,0,.45)}
+#etiquetas button{text-transform:uppercase}
+/* volver: siempre a mano mientras se mira una foto */
+#b-atras{position:fixed;z-index:3;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));font-size:1.25em;background:var(--ambar);color:var(--tinta)}
+.portada #b-atras,.viaja #b-atras,.proyecta #b-atras{display:none}
+/* cómo viajar */
+#modos{border:0;margin:0;padding:6px 22px 12px;display:flex;flex-wrap:wrap;gap:8px}#modos legend{margin-bottom:8px;float:left;width:100%}
+#modos button{background:var(--papel-hondo);color:var(--tinta);min-height:40px;font-size:.88em}#modos button[aria-pressed=true]{background:var(--madera);color:var(--papel)}
+@media (max-width:760px){#barra{font-size:.74em;gap:5px}#barra button{min-height:38px}}
+
+/* línea de tiempo y puertas a otras fotos */
+#linea{position:fixed;z-index:2;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:calc(100vw - 340px);overflow-x:auto;padding:2px 4px 6px;scrollbar-width:none}
+#linea button{flex:none;font-size:.82em;min-height:36px}#linea button[aria-current=true]{background:var(--ambar);color:var(--tinta)}
+.puerta{position:fixed;z-index:2;top:50%;translate:0 -50%;display:grid;gap:4px;padding:6px 6px 4px;width:clamp(78px,10vw,164px);background:var(--papel);color:var(--tinta);font-size:.8em}
+.puerta img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;filter:grayscale(1) contrast(1.15)}.puerta:hover img,.puerta:focus-visible img{filter:none}
+#puerta-ant{left:max(12px,env(safe-area-inset-left))}#puerta-sig{right:max(48px,env(safe-area-inset-right))}
+.portada #linea,.portada .puerta,.viaja #linea,.viaja .puerta,.cuenta #linea,.cuenta .puerta,.cerca #linea,.cerca .puerta,.cerca #etiquetas,.proyecta #linea,.proyecta .puerta{opacity:0;visibility:hidden}
+@media (max-width:760px){#linea{top:64px;max-width:calc(100vw - 72px)}.puerta{width:62px;font-size:.62em;padding:3px}#puerta-ant{left:4px}#puerta-sig{right:4px}}

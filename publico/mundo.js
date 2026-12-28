@@ -2,14 +2,31 @@ import * as THREE from 'three'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as S from './sombras.js'
 import { REGIONES } from './regiones.mjs'
+// Texturas de madera, corteza y tablas hechas con canvas: vetas, juntas y sombra suave arriba-abajo. Sin archivos.
+const TEX = {}, MADERAS = { poste: ['#4a3424', 'vetas'], mesa: ['#5b3f26', 'tablas'], banco: ['#6e4e2e', 'tablas'], caja: ['#8a6a45', 'tablas'], tronco: ['#3d3026', 'corteza'] }
+function textura(tipo) {
+  if (TEX[tipo]) return TEX[tipo]
+  const [base, modo] = MADERAS[tipo], c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), R = Math.random
+  x.fillStyle = base; x.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 70; i++) { x.strokeStyle = `rgba(20,12,6,${.05 + R() * .22})`; x.lineWidth = .5 + R() * 2; const y0 = R() * 256, f = .02 + R() * .04; x.beginPath(); for (let px = 0; px <= 256; px += 8) { const y = y0 + Math.sin(px * f + i) * 6 + Math.sin(px * .11) * 2; px ? x.lineTo(px, y) : x.moveTo(px, y) } x.stroke() }
+  if (modo === 'tablas') for (let y = 0; y < 256; y += 64) { x.fillStyle = 'rgba(12,7,4,.6)'; x.fillRect(0, y, 256, 3) }
+  if (modo === 'corteza') for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(8,6,4,${.2 + R() * .4})`; x.fillRect(R() * 256, R() * 256, 2 + R() * 4, 30 + R() * 90) }
+  const sombra = x.createLinearGradient(0, 0, 0, 256); sombra.addColorStop(0, 'rgba(255,240,220,.12)'); sombra.addColorStop(1, 'rgba(0,0,0,.35)'); x.fillStyle = sombra; x.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(0,0,0,${R() * .25})`; x.fillRect(R() * 256, R() * 256, 1, 1) }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return (TEX[tipo] = t)
+}
 const TAU = Math.PI * 2, { lerp, clamp, degToRad } = THREE.MathUtils
 const suave = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt))
 const corto = a => Math.atan2(Math.sin(a), Math.cos(a))
 const CALOR = { blanco: [.86, .1], lona: [.7, .05], gris: [.42, .25], negro: [.035, .95], vidrio: [.05, .9], luz: [1.6, 0], rojo: [.9, 0] }
-export const VEHICULOS = { carreta: 'carreta', sulky: 'sulky', kombi: 'Kombi', gol: 'Volkswagen de los 90' }
+export const VEHICULOS = { pie: 'A pie', nadar: 'Nadando', bici: 'Bicicleta', carreta: 'Carreta', sulky: 'Sulky', tren: 'Tren', colectivo: 'Colectivo', kombi: 'Kombi', gol: 'VW de los 90' }
 const COCHE = { // cámara a bordo, centro para verlo pasar, distancia, velocidad (m/s), duración (s)
   carreta: { abordo: [0, 2.45, -1.75], cz: -1.4, d: 7.6, v: 2.2, dur: 13 }, sulky: { abordo: [0, 2.15, .35], cz: -1.5, d: 5.6, v: 5, dur: 11.5 },
-  kombi: { abordo: [0, 1.75, -2.2], cz: 0, d: 5.6, v: 17, dur: 10 }, gol: { abordo: [0, 1.42, -.75], cz: 0, d: 4.9, v: 24, dur: 9 } }
+  kombi: { abordo: [0, 1.75, -2.2], cz: 0, d: 5.6, v: 17, dur: 10 }, gol: { abordo: [0, 1.42, -.75], cz: 0, d: 4.9, v: 24, dur: 9 },
+  pie: { abordo: [0, 1.65, 0], cz: 0, d: 5, v: 1.5, dur: 9 }, nadar: { abordo: [0, 1.3, 0], cz: 0, d: 5, v: 1.2, dur: 10 }, bici: { abordo: [0, 1.62, .42], cz: 0, d: 4, v: 5.5, dur: 9 },
+  tren: { abordo: [0, 2.75, 1.5], cz: 0, d: 8, v: 14, dur: 10 }, colectivo: { abordo: [0, 2.05, -2.5], cz: 0, d: 7.4, v: 11, dur: 10 } }
+export const DURACION = Object.fromEntries(Object.entries(COCHE).map(([k, c]) => [k, c.dur]))
 
 export class Mundo {
   constructor(lienzo, { salida = 'pantalla', pared = 1, paredes = 1, arco = 360 } = {}) {
@@ -22,13 +39,39 @@ export class Mundo {
     this.g = { uT: { value: 0 }, uTonoForz: { value: -1 }, uFx: { value: 1 }, uDist: { value: 0 }, uLargo: { value: 130 }, uCielo: { value: .03 }, uFin: { value: 0 }, uAsfalto: { value: 0 }, uLuz: { value: new THREE.Vector3(.5, .8, .45) } }
     this.cam = new THREE.PerspectiveCamera(74, 1, .05, 400); this.camV = new THREE.PerspectiveCamera(60, 1, .05, 400)
     this.lugar = new THREE.Scene(); this.camino = new THREE.Scene()
-    this.#esfera(); this.#motas(); this.#camino(); this.#cinta(); this.medir(); addEventListener('resize', () => this.medir())
+    this.#esfera(); this.#motas(); this.#camino(); this.#cinta(); this.medir(); addEventListener('resize', () => { this.medir(); if (this.sitio && this.ims) { this.#ponerLaminas(); this.#ponerTelefonos(this.ims.length) } })
   }
   async cargar() {
     const g = await new GLTFLoader().loadAsync('/modelos.glb'); this.mod = {}
     g.scene.updateMatrixWorld(true); for (const o of [...g.scene.children]) this.mod[o.name] = o
     this.coches = {}
-    for (const n of Object.keys(COCHE)) { const o = this.mod[n]; o.position.set(0, 0, 0); this.matsCoche ||= []; this.matsCoche.push(...Object.entries(this.#vestir(o, 0))); o.visible = false; this.camino.add(o); this.coches[n] = o }
+    for (const n of ['bici', 'tren', 'colectivo']) this.mod[n] = this.#modelo(n)
+    for (const n of Object.keys(COCHE)) { const o = this.mod[n]; if (!o) continue; o.position.set(0, 0, 0); this.matsCoche ||= []; this.matsCoche.push(...Object.entries(this.#vestir(o, 0))); o.visible = false; this.camino.add(o); this.coches[n] = o }
+  }
+  // Bicicleta, tren y colectivo: formas simples con los mismos materiales que los demás vehículos (miran hacia -z)
+  #modelo(tipo) {
+    const g = new THREE.Group(), mats = {}
+    const mat = n => mats[n] ||= Object.assign(new THREE.MeshBasicMaterial(), { name: n })
+    const p = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, nombre = '') => { const o = new THREE.Mesh(geo, mat(m)); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.name = nombre; g.add(o); return o }
+    const caja = (w, h, d) => new THREE.BoxGeometry(w, h, d), cil = (r, l, s = 10) => new THREE.CylinderGeometry(r, r, l, s)
+    const rueda = (r, grueso, x, z) => { const o = new THREE.Group(); o.name = 'rueda'; o.position.set(x, r, z); const aro = new THREE.Mesh(new THREE.TorusGeometry(r - grueso, grueso, 6, 22).rotateY(Math.PI / 2), mat('negro')); o.add(aro); for (let k = 0; k < 4; k++) { const rayo = new THREE.Mesh(caja(.012, (r - grueso) * 2, .012), mat('gris')); rayo.rotation.x = k * Math.PI / 4; o.add(rayo) } g.add(o) }
+    if (tipo === 'bici') {
+      rueda(.34, .025, 0, -.55); rueda(.34, .025, 0, .55)
+      p(cil(.018, 1.05), 'negro', 0, .62, 0, Math.PI / 2 - .12); p(cil(.018, .62), 'negro', 0, .5, -.34, -.45); p(cil(.018, .55), 'negro', 0, .56, .33, .35); p(cil(.018, .8), 'negro', 0, .72, -.5, .22)
+      p(cil(.02, .62), 'negro', 0, 1.12, -.42, 0, 0, Math.PI / 2); for (const x of [-.31, .31]) p(cil(.028, .14), 'blanco', x, 1.12, -.42, 0, 0, Math.PI / 2)
+      p(caja(.12, .05, .26), 'negro', 0, .86, .32); p(cil(.05, .03, 14), 'blanco', .12, 1.14, -.43)
+    } else if (tipo === 'tren') {
+      p(cil(.85, 3.4, 20), 'negro', 0, 1.65, -1.2, Math.PI / 2); p(cil(.2, .9), 'negro', 0, 2.8, -2.4); p(cil(.3, .2), 'gris', 0, 3.3, -2.4); p(cil(.62, .1, 20), 'blanco', 0, 1.65, -2.95, Math.PI / 2)
+      p(caja(2, .15, 2.2), 'negro', 0, 3.35, 1.6); for (const x of [-.95, .95]) { p(caja(.1, 2.4, .1), 'negro', x, 2.1, .6); p(caja(.1, 2.4, .1), 'negro', x, 2.1, 2.6); p(caja(.1, 1, 2), 'gris', x, 1.4, 1.6) }
+      p(caja(1.9, .25, 6), 'gris', 0, .85, .1); for (const x of [-.85, .85]) for (const z of [-2.1, -.7, .9, 2.3]) rueda(.55, .09, x, z)
+    } else {
+      p(caja(2.4, 1, 6.2), 'gris', 0, 1.05, 0); p(caja(2.4, .25, 6.2), 'blanco', 0, 3, 0); p(caja(2.3, .12, 6), 'blanco', 0, 3.17, 0)
+      for (const x of [-1.17, 1.17]) for (let z = -3; z <= 3; z += 1) p(caja(.07, 1.35, .09), 'blanco', x, 2.2, z)
+      for (const x of [-1.15, 1.15]) p(caja(.08, 1.35, .14), 'blanco', x, 2.2, -3.05); p(caja(1.1, .28, .06), 'negro', 0, 2.82, -3.12)
+      p(new THREE.TorusGeometry(.3, .035, 6, 20), 'negro', -.55, 1.72, -2.85, -1.1)
+      for (const x of [-1.05, 1.05]) for (const z of [-2.1, 2.1]) rueda(.5, .14, x, z)
+    }
+    return g
   }
   figura(nombre, tono = 0, extra = {}) {
     const [c, b] = CALOR[nombre.split('.')[0]] || [.5, .2]
@@ -42,14 +85,14 @@ export class Mundo {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix)
     const n = new THREE.DataTexture(new Uint8Array([20, 20, 20, 255]), 1, 1); n.needsUpdate = true
     this.ue = { uFoto: { value: n }, uMasc: { value: n }, uHondo: { value: n }, uForma: { value: 0 }, uN: { value: 1 }, uTonoBase: { value: 0 }, uVoz: { value: 0 }, uVozI: { value: -1 }, uPx: { value: 1 } }
-    this.esfera = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: S.esferaV, fragmentShader: S.esferaF, side: THREE.DoubleSide, uniforms: { ...this.g, ...this.ue } })); this.esfera.frustumCulled = false; this.lugar.add(this.esfera)
+    this.esfera = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: S.esferaV, fragmentShader: S.esferaF, side: THREE.DoubleSide, uniforms: { ...this.g, ...this.ue } })); this.esfera.frustumCulled = false; this.esfera.renderOrder = -2; this.laminas = []; this.lugar.add(this.esfera)
   }
   #motas() {
     const N = 2600, p = new Float32Array(N * 3), s = new Float32Array(N * 3)
     for (let i = 0; i < N; i++) { const z = Math.random() * 1.7 - .8, a = Math.random() * TAU, q = Math.sqrt(1 - z * z); p.set([q * Math.cos(a), z, q * Math.sin(a)], i * 3); s.set([Math.random(), Math.random(), Math.random()], i * 3) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('semilla', new THREE.BufferAttribute(s, 3))
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ vertexShader: S.motasV, fragmentShader: S.motasF, uniforms: { ...this.g, ...this.ue }, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }))
-    m.frustumCulled = false; this.lugar.add(m)
+    m.frustumCulled = false; this.lugar.add(m); this.motas = m
   }
   #camino() {
     const u = { ...this.g }
@@ -69,7 +112,7 @@ export class Mundo {
   #cinta() {
     const m = (f, u) => new THREE.ShaderMaterial({ vertexShader: S.plano, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), n = () => ({ value: null }), v = () => ({ value: new THREE.Vector2() })
     this.corte = v(); this.mEst = m(S.estelaF, { uA: n(), uB: n(), uK: { value: 0 } }); this.mBor = m(S.borronF, { uA: n(), uD: v(), uUmbral: { value: 0 }, uCorte: this.corte })
-    this.mCin = m(S.cintaF, { ...this.g, uA: n(), uH1: n(), uH2: n(), uNieve: { value: 0 }, uBlanco: { value: 0 }, uBarrido: { value: 0 }, uVin: { value: 1 }, uRes: v(), uCorte: this.corte, uReg: { value: new THREE.Vector3(1, 1, 1) }, uRegK: { value: 0 } }); this.m360 = m(S.cubo360F, { uCubo: n(), uGiro: { value: 0 } })
+    this.mCin = m(S.cintaF, { ...this.g, uA: n(), uH1: n(), uH2: n(), uNieve: { value: 0 }, uBlanco: { value: 0 }, uBarrido: { value: 0 }, uVin: { value: 1 }, uRes: v(), uCorte: this.corte, uReg: { value: new THREE.Vector3(1, 1, 1) }, uRegK: { value: 0 }, uClima: { value: new THREE.Vector4() }, uCl2: { value: new THREE.Vector2() }, uAgua: { value: 0 } }); this.m360 = m(S.cubo360F, { uCubo: n(), uGiro: { value: 0 } })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2))
     this.tri = new THREE.Mesh(g, this.mCin); this.tri.frustumCulled = false; this.esTri = new THREE.Scene(); this.esTri.add(this.tri); this.camTri = new THREE.Camera()
   }
@@ -122,13 +165,13 @@ export class Mundo {
       zonas[i] = { u: .5 + i / n, au: ah / 720, v: 1 - cy / H, av: av / 360, todo: sitio.recuerdos[i].es360 }
     })
     const mw = 512, mh = 256, m = new Uint8Array(mw * mh * 4), sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v) }
-    for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { let v = 0; for (const z of zonas) if (z) { let d = Math.abs((i + .5) / mw - z.u); d = Math.min(d, 1 - d); const e = Math.abs((j + .5) / mh - z.v); v = Math.max(v, z.todo ? 1 : sm(z.au, z.au - .022, d) * sm(z.av, z.av - .035, e)) } m.set([v * 255, 0, 0, 255], (j * mw + i) * 4) }
+    for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { let v = 0; for (const z of zonas) if (z && z.todo) { let d = Math.abs((i + .5) / mw - z.u); d = Math.min(d, 1 - d); const e = Math.abs((j + .5) / mh - z.v); v = Math.max(v, z.todo ? 1 : sm(z.au, z.au - .022, d) * sm(z.av, z.av - .035, e)) } m.set([v * 255, 0, 0, 255], (j * mw + i) * 4) }
     const tx = new THREE.CanvasTexture(c); tx.wrapS = THREE.RepeatWrapping; tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.anisotropy = 4
     const tm = new THREE.DataTexture(m, mw, mh); tm.wrapS = THREE.RepeatWrapping; tm.magFilter = tm.minFilter = THREE.LinearFilter; tm.needsUpdate = true
     const hd = document.createElement('canvas'); hd.width = 48; hd.height = 24; const hx = hd.getContext('2d'); hx.filter = 'none'; hx.drawImage(c, 0, 0, 48, 24); const th = new THREE.CanvasTexture(hd); th.wrapS = THREE.RepeatWrapping; th.generateMipmaps = false; th.minFilter = THREE.LinearFilter
     for (const k of ['uFoto', 'uMasc', 'uHondo']) this.ue[k].value.dispose()
     this.ue.uFoto.value = tx; this.ue.uMasc.value = tm; this.ue.uHondo.value = th; this.ue.uN.value = n; this.ue.uTonoBase.value = sitio.tono || 0; this.ue.uForma.value = 0; this.ue.uVoz.value = 0; this.ue.uVozI.value = -1; this.activo = -1
-    this.sitio = sitio; this.#ponerTelefonos(n); this.giro = null; this.yaw = this.centro(indice); this.pitch = 0; this.vYaw = 0; this.mPaso.set(0, 0, 0)
+    this.sitio = sitio; this.ims = ims; this.cerca = false; this.mFov = 74; this.#ponerLaminas(); this.#ponerTelefonos(n); this.giro = null; this.yaw = this.centro(indice); this.pitch = 0; this.vYaw = 0; this.mPaso.set(0, 0, 0)
   }
   // Pinta cielo, suelo y siluetas de la región en la textura de la foto. Quedan detrás de las fotos: solo se ven donde no hay foto.
   #paisaje(x, W, H, region) {
@@ -149,19 +192,56 @@ export class Mundo {
     }[p.siluetas]
     if (forma) dibuja(p.siluetas === 'edificios' ? 26 : p.siluetas === 'arbustos' ? 70 : 22, forma)
   }
+  // Clima de la foto actual (null = despejado y sin efectos, como en la proyección).
+  clima(c) { const u = this.mCin.uniforms; u.uClima.value.set(c?.nubes || 0, c?.lluvia || 0, c?.niebla || 0, c?.viento || 0); u.uCl2.value.set(c?.noche || 0, c?.sol || 0) }
   // Aplica la región: tinte suave de toda la escena. Sin región, la escena queda como estaba.
   ambientar(region) {
     const r = REGIONES[region], u = this.mCin.uniforms
     u.uReg.value.set(...(r ? r.tinte : [1, 1, 1])); u.uRegK.value = r ? Math.min(.6, r.fuerza * 2) : 0
   }
+  // Ángulo vertical y horizontal de lo que se ve, según la ventana
+  #vista() {
+    const w = innerWidth, h = innerHeight, plana = this.salida === 'pantalla', asp = plana ? w / h : 16 / 9
+    const fov = plana && w < h ? 86 : 74, t = Math.tan(degToRad(Math.min(fov, 92)) / 2)
+    return { asp, t }
+  }
+  // Cada foto es una copia plana frente a quien mira: entera, sin deformar y tan grande como permita la ventana
+  #ponerLaminas() {
+    for (const m of this.laminas) { this.lugar.remove(m); m.geometry.dispose(); m.material.uniforms.uImg.value.dispose(); m.material.dispose() }
+    this.laminas = []; if (!this.sitio) return
+    const n = this.ims.length, D = 5, { asp, t } = this.#vista()
+    let arriba = .05, abajo = .08
+    if (this.salida === 'pantalla') { const l = document.getElementById('linea'), b = document.getElementById('barra'); arriba = Math.max((l?.offsetTop || 0) + (l?.offsetHeight || 0) + 10, innerWidth < 760 ? 112 : 64) / innerHeight; abajo = Math.max((b?.offsetHeight || 0) + 26, 64) / innerHeight }
+    const alto = 2 * D * t * Math.max(.5, 1 - arriba - abajo), ancho = 2 * D * t * asp * .93, hueco = n > 1 ? 2 * D * Math.tan(Math.min(Math.PI / n, 1.2)) * .97 : Infinity
+    this.ims.forEach((im, i) => {
+      if (!im || this.sitio.recuerdos[i].es360 && Math.abs(im.width / im.height - 2) < .08) return
+      const a = im.width / im.height, w = Math.min(ancho, hueco, alto * a), h = w / a
+      const tx = new THREE.CanvasTexture(im); tx.anisotropy = 8
+      const u = this.ue, mat = new THREE.ShaderMaterial({ vertexShader: S.laminaV, fragmentShader: S.laminaF, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, uniforms: { uImg: { value: tx }, uI: { value: i }, uAsp: { value: a }, uT: this.g.uT, uForma: u.uForma, uN: u.uN, uTonoBase: u.uTonoBase, uVoz: u.uVoz, uVozI: u.uVozI } })
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), c = this.centro(i)
+      m.position.set(Math.sin(c) * D, D * t * (abajo - arriba), -Math.cos(c) * D); m.rotation.y = -c; m.renderOrder = -1; m.frustumCulled = false
+      this.lugar.add(m); this.laminas.push(m)
+    })
+    this.motas.visible = !this.laminas.length  // el polvo no cae sobre las caras
+  }
+  // El teléfono va a un costado de la foto para no taparla
+  #desvio(n) { const { asp, t } = this.#vista(); return Math.min(Math.atan(t * asp) * .74, .72, n > 1 ? Math.PI / n * .8 : 9) }
+  // Acercarse a un punto de la foto, y volver a verla entera
+  acercar(x, y) {
+    if (this.viaje || this.portada) return false
+    const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.cam)
+    const p = r.intersectObjects(this.laminas)[0]?.point; if (!p) return false
+    this.cerca = true; this.mFov = 30; this.mirar(Math.atan2(p.x, -p.z), Math.atan2(p.y - this.cam.position.y, Math.hypot(p.x, p.z))); return true
+  }
+  alejar() { this.cerca = false; this.mFov = 74; this.mirar(this.centro(this.frente().i), 0) }
   centro(i) { return i / (this.sitio?.recuerdos.length || 1) * TAU }
   #ponerTelefonos(n) {
     for (const t of this.telefonos) { this.lugar.remove(t.o, t.tubo, t.cable, t.apoyo); t.cable.geometry.dispose() }
     const tipo = REGIONES[this.sitio.recuerdos.find(r => r.region)?.region]?.apoyo || 'poste'
     this.telefonos = this.sitio.recuerdos.map((r, i) => {
-      const o = this.mod.telefono.clone(true), a = this.centro(i), d = 2.25, tono = n < 2 ? this.ue.uTonoBase.value : (i + this.ue.uTonoBase.value) % 2, mats = {}
+      const o = this.mod.telefono.clone(true), a = this.centro(i) + this.#desvio(n), d = 2.25, tono = n < 2 ? this.ue.uTonoBase.value : (i + this.ue.uTonoBase.value) % 2, mats = {}
       o.traverse(x => { if (x.isMesh) { const k = x.material.userData.n || x.material.name || 'negro'; x.material = mats[k] ||= Object.assign(this.figura(k, tono), { userData: { n: k } }) } })
-      o.scale.setScalar(2.1); o.position.set(Math.sin(a) * d, -.98, -Math.cos(a) * d); o.lookAt(0, -.98, 0); o.rotateY(Math.PI)
+      o.scale.setScalar(2.1); o.position.set(Math.sin(a) * d, -1.06, -Math.cos(a) * d); o.lookAt(0, -1.06, 0); o.rotateY(Math.PI)
       if (tipo === 'poste') o.add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .012, .3, 10).translate(0, -.15, 0), mats.gris)); const plato = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .008, 40).translate(0, -.005, 0), mats.blanco); o.add(plato)
       this.lugar.add(o); o.updateMatrixWorld(true); const apoyo = this.#apoyo(tipo, o.position.x, o.position.y, o.position.z, o.rotation.y)
       const tubo = o.getObjectByName('tel_tubo'), casa = tubo.matrixWorld.clone(); this.lugar.attach(tubo)
@@ -173,12 +253,12 @@ export class Mundo {
   // Lo que sostiene el teléfono: desde el suelo (0,63 más abajo que su base) hasta la base del aparato.
   #apoyo(tipo, x, base, z, ry) {
     const g = new THREE.Group(), suelo = base - .63, alt = base - suelo
-    const pieza = (geo, k, px, py, pz) => { const m = new THREE.Mesh(geo, this.figura(k)); m.position.set(px, py, pz); g.add(m) }
-    if (tipo === 'poste') pieza(new THREE.CylinderGeometry(.035, .045, alt, 10), 'negro', 0, suelo + alt / 2, 0)
-    else if (tipo === 'mesa') { pieza(new THREE.BoxGeometry(.9, .05, .6), 'negro', 0, base - .035, 0); for (const [px, pz] of [[-.4, -.25], [.4, -.25], [-.4, .25], [.4, .25]]) pieza(new THREE.BoxGeometry(.05, alt - .05, .05), 'negro', px, suelo + (alt - .05) / 2, pz) }
-    else if (tipo === 'banco') { pieza(new THREE.BoxGeometry(.7, .06, .3), 'negro', 0, base - .03, 0); for (const px of [-.3, .3]) pieza(new THREE.BoxGeometry(.06, alt - .06, .26), 'negro', px, suelo + (alt - .06) / 2, 0) }
-    else if (tipo === 'caja') pieza(new THREE.BoxGeometry(.6, alt, .6), 'negro', 0, suelo + alt / 2, 0)
-    else if (tipo === 'tronco') pieza(new THREE.CylinderGeometry(.24, .28, alt, 14), 'negro', 0, suelo + alt / 2, 0)
+    const pieza = (geo, px, py, pz) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: textura(tipo) })); m.position.set(px, py, pz); g.add(m) }
+    if (tipo === 'poste') pieza(new THREE.CylinderGeometry(.035, .045, alt, 10), 0, suelo + alt / 2, 0)
+    else if (tipo === 'mesa') { pieza(new THREE.BoxGeometry(.9, .05, .6), 0, base - .035, 0); for (const [px, pz] of [[-.4, -.25], [.4, -.25], [-.4, .25], [.4, .25]]) pieza(new THREE.BoxGeometry(.05, alt - .05, .05), px, suelo + (alt - .05) / 2, pz) }
+    else if (tipo === 'banco') { pieza(new THREE.BoxGeometry(.7, .06, .3), 0, base - .03, 0); for (const px of [-.3, .3]) pieza(new THREE.BoxGeometry(.06, alt - .06, .26), px, suelo + (alt - .06) / 2, 0) }
+    else if (tipo === 'caja') pieza(new THREE.BoxGeometry(.6, alt, .6), 0, suelo + alt / 2, 0)
+    else if (tipo === 'tronco') pieza(new THREE.CylinderGeometry(.24, .28, alt, 14), 0, suelo + alt / 2, 0)
     g.position.set(x, 0, z); g.rotation.y = ry; this.lugar.add(g); return g
   }
   #cable(t) {
@@ -200,15 +280,16 @@ export class Mundo {
   // ---------- viaje ----------
   viajar(vehiculo) {
     this.colgar(); const c = COCHE[vehiculo]; for (const k in this.coches) this.coches[k].visible = k === vehiculo
-    const a = this.g.uAsfalto.value = vehiculo === 'gol' || vehiculo === 'kombi' ? 1 : 0; this.campo.forEach(o => (o.visible = !a)); this.via.forEach(o => (o.visible = !!a))
-    this.golpe(1, 1); this.yawAntes = this.yaw; this.yaw = 0; this.pitch = 0; this.mYaw = null; this.mPitch = null
+    const a = this.g.uAsfalto.value = vehiculo === 'gol' || vehiculo === 'kombi' || vehiculo === 'colectivo' ? 1 : 0; this.campo.forEach(o => (o.visible = !a)); this.via.forEach(o => (o.visible = !!a))
+    this.golpe(vehiculo === 'nadar' ? .25 : 1, vehiculo === 'nadar' ? .2 : 1); this.yawAntes = this.yaw; this.yaw = 0; this.pitch = 0; this.mYaw = null; this.mPitch = null
     return new Promise(fin => { this.viaje = { nombre: vehiculo, c, t: 0, fin, corte: -1, auto: a } })
   }
   llegarYa() { const v = this.viaje; if (v) v.t = Math.max(v.t, v.c.dur * .9) }
   #animarCoche(v, dt) {
     const o = this.coches[v.nombre], vel = v.c.v * clamp(v.t * 1.2, .3, 1); this.g.uDist.value += vel * dt; const T = this.g.uDist.value
+    if (!o) return
     o.traverse(x => {
-      const n = x.name; if (n.includes('rueda')) { const R = v.nombre === 'carreta' ? 1.02 : v.nombre === 'sulky' ? .74 : .31; x.rotation.x = -T / R }
+      const n = x.name; if (n.includes('rueda')) { const R = { carreta: 1.02, sulky: .74, bici: .34, tren: .55, colectivo: .5 }[v.nombre] || .31; x.rotation.x = -T / R }
       const p = /^(caballo|buey\d)_(d|t)(i|d)(_b)?$/.exec(n); if (p) { const buey = p[1] !== 'caballo', w = T * (buey ? 2.6 : 2.0), f = (p[2] === 'd') === (p[3] === 'i') ? 0 : Math.PI, q = w + f + (p[1] === 'buey2' ? 1 : 0), A = buey ? .36 : .58; x.rotation.x = p[4] ? -Math.max(0, Math.cos(q)) * A * 1.7 * (p[2] === 'd' ? -.9 : 1) * (p[2] === 'd' ? 1 : 1) : Math.sin(q) * A }
       if (/^(caballo|buey\d)$/.test(n)) x.position.y = Math.abs(Math.sin(T * (n === 'caballo' ? 2 : 2.6))) * (n === 'caballo' ? .055 : .02)
     })
@@ -216,12 +297,13 @@ export class Mundo {
   }
   #planosViaje(v) { // cortes secos como en el vídeo: díptico, plano entero, díptico al revés, llegada
     const k = v.t / v.c.dur; if (this.salida !== 'pantalla') return [0, [['abordo', k > .4 && k < .7 ? 1 : 0]]]
+    if (!this.coches[v.nombre]) return [k < .4 ? 0 : k < .7 ? 1 : 2, [['abordo', v.nombre === 'pie' && k >= .4 && k < .7 ? 1 : 0]]]
     return k < .36 ? [0, [['lado', 1], ['abordo', 0]]] : k < .52 ? [1, [['frente', 0]]] : k < .8 ? [2, [['abordo', 0], ['frente', 1]]] : [3, [['abordo', 0]]]
   }
   #camaraViaje(tipo, tono, asp) {
     const v = this.viaje, c = v.c, C = this.camV, T = this.t, k = v.t / v.c.dur; C.aspect = asp; const lejos = asp < .9 ? 1.5 : 1
     this.g.uTonoForz.value = tono; this.g.uCielo.value = tono ? .30 : .03; this.g.uFin.value = tipo === 'abordo' ? clamp((k - .72) / .28, 0, 1) ** 2.2 : 0
-    if (tipo === 'abordo') { const y = this.coches[v.nombre].position.y; C.fov = 66; C.position.set(c.abordo[0] + Math.sin(T * .8) * .03, c.abordo[1] + y * 1.4, c.abordo[2]); this.#orientar(C, this.yaw, this.pitch - .10) }
+    if (tipo === 'abordo') { const y = v.nombre === 'pie' ? Math.abs(Math.sin(T * 5.7)) * .05 : v.nombre === 'nadar' ? Math.sin(T * 1.4) * .16 : (this.coches[v.nombre]?.position.y || 0); C.fov = 66; C.position.set(c.abordo[0] + Math.sin(T * (v.nombre === 'nadar' ? 1.4 : .8)) * (v.nombre === 'nadar' ? .18 : .03), c.abordo[1] + y * 1.4, c.abordo[2]); this.#orientar(C, this.yaw, this.pitch - .10) }
     else if (tipo === 'lado') { C.fov = 42; C.position.set(c.d * 1.12 * lejos, 1.25, c.cz + 1.3 - k * 3); C.lookAt(0, 1.05, c.cz) }
     else { C.fov = 40; C.position.set(-2.7 * lejos + k * 1.5, .95, c.cz - c.d * 1.15 * lejos); C.lookAt(0, 1.05, c.cz) }
     for (const [n, m] of this.matsCoche) m.uniforms.uEncendido.value = tipo === 'abordo' || !/blanco|lona|gris/.test(n) ? 0 : n === 'gris' ? .25 : .62
@@ -240,7 +322,7 @@ export class Mundo {
     let planos, escena, vert = false
     if (this.viaje) {
       const v = this.viaje; v.t += dt; this.#animarCoche(v, dt); const [n, p] = this.#planosViaje(v); if (n !== v.corte) { if (v.corte >= 0) this.golpe(.3, .7); v.corte = n } planos = p; escena = this.camino; this.estela = this.fx < .5 ? 0 : .5
-      if (v.t >= v.c.dur) { this.viaje = null; g.uTonoForz.value = -1; g.uFin.value = 0; this.blanco = this.fx < .5 ? .3 : 1.6; this.golpe(.5, .8); this.yaw = 0; v.fin(); if (this.viaje === null) { planos = [['lugar', -1]]; escena = this.lugar } }
+      if (v.t >= v.c.dur) { this.viaje = null; g.uTonoForz.value = -1; g.uFin.value = 0; this.blanco = this.fx < .5 || v.nombre === 'nadar' ? .3 : 1.6; this.golpe(.5, .8); this.yaw = 0; v.fin(); if (this.viaje === null) { planos = [['lugar', -1]]; escena = this.lugar } }
     } else if (this.portada) { planos = [['portada', 1], ['lugar', 0]]; escena = this.lugar; this.estela = 0 } else { planos = [['lugar', -1]]; escena = this.lugar; this.estela = this.barrido > .15 ? .5 : 0 }
     if (escena === this.lugar) this.#moverTelefonos(dt)
     const r = this.r, W = this.W, H = this.H; vert = W < H && planos.length > 1; this.corte.value.set(planos.length > 1 && !vert ? 1 : 0, vert ? 1 : 0)
@@ -263,7 +345,7 @@ export class Mundo {
     const e = this.mEst.uniforms; e.uA.value = this.rA.texture; e.uB.value = this.rC.texture; e.uK.value = this.estela; this.#pasar(this.mEst, this.rB)
     const b = this.mBor.uniforms, bo = (a, x, y, d, um = 0) => { b.uA.value = a.texture; b.uD.value.set(x, y); b.uUmbral.value = um; this.#pasar(this.mBor, d) }
     bo(this.rB, 5 / W, 0, this.h1, .66); bo(this.h1, 0, 5 / H, this.h2); bo(this.h2, 18 / W, 0, this.h3); bo(this.h3, 0, 14 / H, this.h4)
-    const c = this.mCin.uniforms; c.uA.value = this.rB.texture; c.uH1.value = this.h2.texture; c.uH2.value = this.h4.texture; c.uNieve.value = clamp(this.nieve, 0, 1); c.uBlanco.value = this.blanco; c.uBarrido.value = this.barrido * .5; this.#pasar(this.mCin, null)
+    const c = this.mCin.uniforms; c.uA.value = this.rB.texture; c.uH1.value = this.h2.texture; c.uH2.value = this.h4.texture; c.uAgua.value = this.agua = suave(this.agua || 0, this.viaje?.nombre === 'nadar' ? 1 : 0, 2.5, dt); c.uNieve.value = clamp(this.nieve, 0, 1); c.uBlanco.value = this.blanco; c.uBarrido.value = this.barrido * .5; this.#pasar(this.mCin, null)
     ;[this.rB, this.rC] = [this.rC, this.rB]
   }
   #moverTelefonos(dt) {

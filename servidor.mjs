@@ -2,7 +2,7 @@
 import http from 'node:http'; import https from 'node:https'; import fs from 'node:fs'; import fsp from 'node:fs/promises'
 import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { REGIONES, REGION_EJEMPLO } from './publico/regiones.mjs'
+import { REGIONES, PROVINCIAS, REGION_EJEMPLO } from './publico/regiones.mjs'
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), PUB = path.join(RAIZ, 'publico')
 const DATOS = process.env.VOLVER_DATOS || path.join(RAIZ, 'datos'), MEDIOS = path.join(DATOS, 'medios'), LIBRO = path.join(DATOS, 'recuerdos.json')
 const PUERTO = +(process.env.PUERTO || 4170), P_SALA = PUERTO + 1, P_SEGURO = PUERTO + 2
@@ -87,9 +87,9 @@ async function atender(q, r, local) {
     if (p === '/api/recuerdos' && q.method === 'GET') return json(r, 200, { recuerdos: libro.recuerdos, local })
     if (p === '/api/vivo') { r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' }); r.write('retry: 2000\n\n'); r.local = local; oyentes.add(r); q.on('close', () => oyentes.delete(r)); return }
     if (p === '/api/recuerdos' && q.method === 'POST') {
-      const d = await cuerpo(q); const lugar = txt(d.lugar, 80, 'Falta el lugar.'), fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('La fecha necesita al menos un año, por ejemplo 1987.'); if (!REGIONES[d.region]) mal('Elige una región de la lista.')
+      const d = await cuerpo(q); const lugar = txt(d.lugar, 80, 'Falta el lugar.'), fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('La fecha necesita al menos un año, por ejemplo 1987.'); if (!REGIONES[d.region]) mal('Elige una región de la lista.'); if (d.provincia && !PROVINCIAS[d.provincia]) mal('Elige una provincia de la lista.')
       const rel = await relato(d), foto = await medio(d.foto, 'foto')
-      const m = { id: crypto.randomBytes(6).toString('hex'), lugar, region: d.region, fecha, foto, vehiculo: ['carreta', 'sulky', 'kombi', 'gol'].includes(d.vehiculo) ? d.vehiculo : 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: [rel] }
+      const m = { id: crypto.randomBytes(6).toString('hex'), lugar, region: d.region, ...(d.provincia ? { provincia: d.provincia, coordenadas: PROVINCIAS[d.provincia].coord } : {}), fecha, foto, vehiculo: ['pie', 'nadar', 'bici', 'tren', 'colectivo', 'carreta', 'sulky', 'kombi', 'gol'].includes(d.vehiculo) ? d.vehiculo : 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: [rel] }
       libro.recuerdos.push(m); await guardar(); avisar('nuevo', m); return json(r, 201, m)
     }
     let k
