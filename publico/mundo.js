@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as S from './sombras.js'
+import { REGIONES } from './regiones.mjs'
 const TAU = Math.PI * 2, { lerp, clamp, degToRad } = THREE.MathUtils
 const suave = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt))
 const corto = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -68,7 +69,7 @@ export class Mundo {
   #cinta() {
     const m = (f, u) => new THREE.ShaderMaterial({ vertexShader: S.plano, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), n = () => ({ value: null }), v = () => ({ value: new THREE.Vector2() })
     this.corte = v(); this.mEst = m(S.estelaF, { uA: n(), uB: n(), uK: { value: 0 } }); this.mBor = m(S.borronF, { uA: n(), uD: v(), uUmbral: { value: 0 }, uCorte: this.corte })
-    this.mCin = m(S.cintaF, { ...this.g, uA: n(), uH1: n(), uH2: n(), uNieve: { value: 0 }, uBlanco: { value: 0 }, uBarrido: { value: 0 }, uVin: { value: 1 }, uRes: v(), uCorte: this.corte }); this.m360 = m(S.cubo360F, { uCubo: n(), uGiro: { value: 0 } })
+    this.mCin = m(S.cintaF, { ...this.g, uA: n(), uH1: n(), uH2: n(), uNieve: { value: 0 }, uBlanco: { value: 0 }, uBarrido: { value: 0 }, uVin: { value: 1 }, uRes: v(), uCorte: this.corte, uReg: { value: new THREE.Vector3(1, 1, 1) }, uRegK: { value: 0 } }); this.m360 = m(S.cubo360F, { uCubo: n(), uGiro: { value: 0 } })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2))
     this.tri = new THREE.Mesh(g, this.mCin); this.tri.frustumCulled = false; this.esTri = new THREE.Scene(); this.esTri.add(this.tri); this.camTri = new THREE.Camera()
   }
@@ -105,7 +106,7 @@ export class Mundo {
     const turno = this.turno = (this.turno || 0) + 1
     const ims = await Promise.all(sitio.recuerdos.map(r => this.#imagen(r.foto).catch(() => null))); if (turno !== this.turno) return
     const max = Math.min(this.r.capabilities.maxTextureSize, matchMedia('(pointer:coarse)').matches ? 2048 : 4096), W = max, H = W / 2, n = ims.length
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, W, H); const zonas = []
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); this.#paisaje(x, W, H, sitio.recuerdos.find(r => r.region)?.region); const zonas = []
     ims.forEach((im, i) => {
       if (!im) return; const asp = im.width / im.height, z = 360 / n; let ah, av
       ({ ah, av } = this.#encuadre(asp, sitio.recuerdos[i].es360, z))
@@ -128,6 +129,30 @@ export class Mundo {
     for (const k of ['uFoto', 'uMasc', 'uHondo']) this.ue[k].value.dispose()
     this.ue.uFoto.value = tx; this.ue.uMasc.value = tm; this.ue.uHondo.value = th; this.ue.uN.value = n; this.ue.uTonoBase.value = sitio.tono || 0; this.ue.uForma.value = 0; this.ue.uVoz.value = 0; this.ue.uVozI.value = -1; this.activo = -1
     this.sitio = sitio; this.#ponerTelefonos(n); this.giro = null; this.yaw = this.centro(indice); this.pitch = 0; this.vYaw = 0; this.mPaso.set(0, 0, 0)
+  }
+  // Pinta cielo, suelo y siluetas de la región en la textura de la foto. Quedan detrás de las fotos: solo se ven donde no hay foto.
+  #paisaje(x, W, H, region) {
+    const p = REGIONES[region]?.paisaje; if (!p) { x.fillStyle = '#111'; x.fillRect(0, 0, W, H); return }
+    const hor = H * .5, cielo = x.createLinearGradient(0, 0, 0, hor); cielo.addColorStop(0, p.cielo[0]); cielo.addColorStop(1, p.cielo[1])
+    x.fillStyle = cielo; x.fillRect(0, 0, W, hor); x.fillStyle = p.suelo; x.fillRect(0, hor, W, H - hor)
+    if (!p.siluetas) return
+    const R = Math.random, dibuja = (n, f) => { for (let i = 0; i < n; i++) { const cx = R() * W, b = hor + R() * H * .04, s = .6 + R() * .8; for (const dx of [-W, 0, W]) f(cx + dx, b, s) } }
+    x.fillStyle = p.color; x.strokeStyle = p.color
+    const forma = {
+      cactus: (cx, b, s) => { const h = H * .16 * s, w = H * .025 * s; x.fillRect(cx - w / 2, b - h, w, h); x.fillRect(cx + w / 2, b - h * .55, w * .9, h * .3); x.fillRect(cx + w * .95, b - h * .55 - h * .25, w * .8, h * .25); x.fillRect(cx - w / 2 - w * .9, b - h * .42, w * .9, h * .25); x.fillRect(cx - w / 2 - w * .9, b - h * .42 - h * .22, w * .8, h * .22) },
+      palmeras: (cx, b, s) => { const h = H * .3 * s, w = H * .012 * s; x.fillRect(cx - w / 2, b - h, w, h); for (const a of [-1.2, -.6, 0, .6, 1.2]) { x.beginPath(); x.ellipse(cx + Math.sin(a) * H * .05 * s, b - h + Math.cos(a) * H * .01, H * .07 * s, H * .014 * s, a, 0, TAU); x.fill() } },
+      alamos: (cx, b, s) => { const h = H * .34 * s; x.fillRect(cx - H * .004 * s, b - h * .3, H * .008 * s, h * .3); x.beginPath(); x.ellipse(cx, b - h * .6, H * .03 * s, h * .4, 0, 0, TAU); x.fill() },
+      edificios: (cx, b, s) => { const h = H * .2 * s * (.5 + R()), w = H * .07 * s; x.fillRect(cx - w / 2, b - h, w, h) },
+      arbustos: (cx, b, s) => { for (const k of [-1, 0, 1]) { x.beginPath(); x.arc(cx + k * H * .02 * s, b - H * .02 * s, H * .028 * s, 0, TAU); x.fill() } },
+      dunas: (cx, b, s) => { x.beginPath(); x.ellipse(cx, b, H * .14 * s, H * .035 * s, 0, Math.PI, TAU); x.fill() },
+      rocas: (cx, b, s) => { x.beginPath(); x.ellipse(cx, b - H * .012 * s, H * .035 * s, H * .022 * s, R(), 0, TAU); x.fill() },
+    }[p.siluetas]
+    if (forma) dibuja(p.siluetas === 'edificios' ? 26 : p.siluetas === 'arbustos' ? 70 : 22, forma)
+  }
+  // Aplica la región: tinte suave de toda la escena. Sin región, la escena queda como estaba.
+  ambientar(region) {
+    const r = REGIONES[region], u = this.mCin.uniforms
+    u.uReg.value.set(...(r ? r.tinte : [1, 1, 1])); u.uRegK.value = r ? Math.min(.6, r.fuerza * 2) : 0
   }
   centro(i) { return i / (this.sitio?.recuerdos.length || 1) * TAU }
   #ponerTelefonos(n) {

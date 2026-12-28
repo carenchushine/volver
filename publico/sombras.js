@@ -102,7 +102,7 @@ uniform sampler2D uA; uniform vec2 uD; uniform float uUmbral; uniform vec2 uCort
 vec4 m(vec2 u){ if(uCorte.x>.5) u.x=vUv.x<.5?min(u.x,.496):max(u.x,.504); if(uCorte.y>.5) u.y=vUv.y<.5?min(u.y,.496):max(u.y,.504); vec4 c=texture2D(uA,u); if(uUmbral>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); c.rgb=vec3(smoothstep(uUmbral,1.,l)); c.a*=c.r; } return c; }
 void main(){ vec4 s=m(vUv)*.2; for(int i=1;i<=5;i++){ float f=float(i); float w=.2*exp(-f*f*.09); s+=(m(vUv+uD*f)+m(vUv-uD*f))*w*.72; } gl_FragColor=s*.62; }`
 export const cintaF = /* glsl */`
-uniform sampler2D uA,uH1,uH2; uniform float uT,uNieve,uBlanco,uBarrido,uFx,uVin; uniform vec2 uRes,uCorte; varying vec2 vUv; ${comun}
+uniform sampler2D uA,uH1,uH2; uniform float uT,uNieve,uBlanco,uBarrido,uFx,uVin; uniform vec2 uRes,uCorte; uniform vec3 uReg; uniform float uRegK; varying vec2 vUv; ${comun}
 vec3 lee(vec2 u){ if(uCorte.x>.5) u.x=vUv.x<.5?min(u.x,.499):max(u.x,.501); return texture2D(uA,u).rgb; }
 void main(){ vec2 u=vUv; float t=floor(uT*mix(8.,18.,uFx)); vec2 px=vec2(u.x*uRes.x/uRes.y,u.y)*480.; float fila=floor(px.y);
   u.x+=(ruido(vec2(fila*.06,uT*2.))-.5)*.0022*uFx+(hash(vec2(fila,t))-.5)*.0009;
@@ -120,4 +120,4 @@ void main(){ vec2 u=vUv; float t=floor(uT*mix(8.,18.,uFx)); vec2 px=vec2(u.x*uRe
   float ray2=(1.-smoothstep(0.,.0012,abs(vUv.x-hash(vec2(floor(uT*.7),2.)))))*step(.72,hash(vec2(floor(uT*.7),5.)))*.16; c+=ray2*uFx;
   float n=hash(floor(px*vec2(.7,1.))+t*3.3); vec3 nieve=mix(vec3(.10,.10,.20),vec3(.72,.76,.98),n*n*1.15); nieve*=.75+.5*smoothstep(.2,.0,abs(vUv.x-fract(uT*.6))); c=mix(c,nieve,uNieve*.42);
   float bl=smoothstep(uBlanco*.75-.08,uBlanco*.75-.14,abs(vUv.y-.5))*step(.01,uBlanco); c=mix(c,vec3(1.,.995,.98),bl);
-  vec2 q=vUv-.5; c*=1.-uVin*dot(q,q)*.62; c=max(c,vec3(.062,.058,.072)+.022*(hash(px+t)-.5)); gl_FragColor=vec4(c,1.); }`
+  vec2 q=vUv-.5; c=mix(c,c*uReg,uRegK); c*=1.-uVin*dot(q,q)*.62; c=max(c,vec3(.062,.058,.072)+.022*(hash(px+t)-.5)); gl_FragColor=vec4(c,1.); }`

@@ -1,4 +1,5 @@
 import { Mundo, VEHICULOS } from './mundo.js'
+import { REGIONES } from './regiones.mjs'
 import * as snd from './sonido.js'
 import qrcode from './lib/qrcode.mjs'
 const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)]
@@ -9,7 +10,7 @@ const calma = matchMedia('(prefers-reduced-motion:reduce)'); mundo.fx = calma.ma
 const canal = new BroadcastChannel('volver'); const esGuia = PROY && num('pared', 1) === 1
 let recuerdos = [], sitios = [], sitio = null, local = false, contando = null, viajando = false, dentro = false, ultimaOrden = -1e9, pendientes = [], sonido = true, ambienteSi = true
 // Lugar del ambiente sonoro. Por ahora: ?ambiente=costa para escuchar, o el campo region de la foto (fase 4).
-const AMB_PRUEBA = new URLSearchParams(location.search).get('ambiente'), ambienteDe = s => AMB_PRUEBA || s?.recuerdos.find(r => r.region)?.region || null
+const AMB_PRUEBA = new URLSearchParams(location.search).get('ambiente'), regionDe = s => s?.recuerdos.find(r => r.region)?.region || null, ambienteDe = s => AMB_PRUEBA || (REGIONES[regionDe(s)]?.sonido ?? null)
 
 // ---------- datos ----------
 const clave = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(), anio = r => +r.fecha.slice(0, 4), verFecha = f => f.split('-').reverse().join('.')
@@ -26,7 +27,7 @@ async function traer() { const d = await pedir('/api/recuerdos'); recuerdos = d.
 const osd = { estado(t) { $('#osd-estado').firstChild.data = t }, fecha(t) { $('#osd-fecha').textContent = t }, lugar(t) { $('#osd-lugar').textContent = t } }
 let ultimoFrente = null
 function rotular(forzar) { if (!sitio || viajando) return; const r = sitio.recuerdos[mundo.frente().i]; if (!r || (!forzar && r === ultimoFrente)) return; ultimoFrente = r; osd.fecha(verFecha(r.fecha)); osd.lugar(r.lugar) }
-function etiquetar() { if (!PROY) snd.ambiente(ambienteDe(sitio)); $('#etiquetas').replaceChildren(...(sitio?.recuerdos || []).map((r, i) => h('button', { onclick: () => descolgar(i), onfocus: () => mundo.mirar(mundo.centro(i)) }, r.relatos.length > 1 ? `Escuchar a ${r.relatos.length} personas` : `Escuchar a ${r.relatos[0].persona}`))) }
+function etiquetar() { mundo.ambientar(regionDe(sitio)); if (!PROY) snd.ambiente(ambienteDe(sitio)); $('#etiquetas').replaceChildren(...(sitio?.recuerdos || []).map((r, i) => h('button', { onclick: () => descolgar(i), onfocus: () => mundo.mirar(mundo.centro(i)) }, r.relatos.length > 1 ? `Escuchar a ${r.relatos.length} personas` : `Escuchar a ${r.relatos[0].persona}`))) }
 async function mostrar(s, i = 0) { sitio = s; mundo.golpe(1, .7); await mundo.ponerSitio(s, i); etiquetar(); rotular(true) }
 
 // ---------- viajar ----------
@@ -145,6 +146,7 @@ function campoRelato(caja) {
   }; return estado
 }
 const dS = $('#d-sumar'), fS = $('form', dS), rS = campoRelato($('.de-relato', dS)), dV = $('#d-voz'), fV = $('form', dV), rV = campoRelato($('.de-relato', dV)); let foto = null, flujo = null
+fS.region.append(...Object.keys(REGIONES).map(r => new Option(r, r)))
 const verToma = q => { $('.toma video').hidden = q !== 'video'; $('.toma img').hidden = q !== 'img'; $('.toma .vacio').hidden = !!q; $('#disparar').hidden = q !== 'video'; $('#abrir-camara').hidden = q === 'video'; $('#abrir-camara').textContent = q === 'img' ? 'Tomar otra' : 'Abrir la cámara' }
 const apagar = () => { flujo?.getTracks().forEach(t => t.stop()); flujo = null }
 function usarFoto(src, w, hh) { const as = w / hh, max = as > 1.9 ? 4096 : 2600, k = Math.min(1, max / Math.max(w, hh)), c = h('canvas', { width: Math.round(w * k), height: Math.round(hh * k) }); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); foto = c.toDataURL('image/jpeg', .88); $('.toma img').src = foto; $('#l-360').hidden = Math.abs(as - 2) > .06; if (Math.abs(as - 2) > .06) fS.es360.checked = false; verToma('img'); $('.error', dS).textContent = '' }
@@ -157,7 +159,7 @@ function leerFecha(t) { t = t.trim(); let m; if (/^\d{4}$/.test(t)) return t; if
 function enviar(f, d, armar, bueno) { f.onsubmit = async e => { e.preventDefault(); const er = $('.error', d), b = $('footer .lleno', d); er.textContent = ''; let x; try { x = armar() } catch (q) { er.textContent = q.message; return } b.disabled = true; const t = b.textContent; b.textContent = 'Guardando'; try { const r = await pedir(...x); d.close(); await bueno(r) } catch (q) { er.textContent = q.message } finally { b.disabled = false; b.textContent = t } } }
 const pide = (c, m) => { if (!c) throw new Error(m) }
 const relatoDe = (f, r) => { pide(!r.graba, 'Para la grabación antes de guardar.'); pide(f.persona.value.trim(), 'Falta el nombre de quien cuenta.'); pide(f.texto.value.trim() || r.audio, 'Escribe la historia o grábala con la voz.'); return { persona: f.persona.value, texto: f.texto.value, audio: r.audio || undefined } }
-enviar(fS, dS, () => { pide(foto, 'Falta la foto. Tómala con la cámara o elige un archivo.'); pide(fS.lugar.value.trim(), 'Falta el lugar.'); const fe = leerFecha(fS.fecha.value); pide(fe, 'Escribe un año, como 1987, o una fecha, como 14/03/1987.'); return ['/api/recuerdos', 'POST', { foto, lugar: fS.lugar.value, fecha: fe, vehiculo: fS.vehiculo.value, es360: fS.es360.checked, ...relatoDe(fS, rS) }] }, async r => { mios.add(r.id); if (!recuerdos.some(x => x.id === r.id)) recuerdos.push(r); agrupar(); await irA(r.id) })
+enviar(fS, dS, () => { pide(foto, 'Falta la foto. Tómala con la cámara o elige un archivo.'); pide(fS.lugar.value.trim(), 'Falta el lugar.'); pide(fS.region.value, 'Elige la región de la foto.'); const fe = leerFecha(fS.fecha.value); pide(fe, 'Escribe un año, como 1987, o una fecha, como 14/03/1987.'); return ['/api/recuerdos', 'POST', { foto, lugar: fS.lugar.value, region: fS.region.value, fecha: fe, vehiculo: fS.vehiculo.value, es360: fS.es360.checked, ...relatoDe(fS, rS) }] }, async r => { mios.add(r.id); if (!recuerdos.some(x => x.id === r.id)) recuerdos.push(r); agrupar(); await irA(r.id) })
 let vozPara; $('#otra-voz').onclick = () => { vozPara = contando.id; colgar(); fV.reset(); rV.limpiar(); $('.error', dV).textContent = ''; abrir(dV) }
 enviar(fV, dV, () => ['/api/recuerdos/' + vozPara + '/relatos', 'POST', relatoDe(fV, rV)], async r => { mios.add(r.relatos.at(-1).id); const i = recuerdos.findIndex(x => x.id === r.id); recuerdos[i] = r; await refrescar(); descolgar(sitio.recuerdos.findIndex(x => x.id === r.id), r.relatos.length - 1) })
 // proyectar

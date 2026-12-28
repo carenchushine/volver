@@ -14,6 +14,7 @@
 <div class="fila toma-b"><button type="button" id="abrir-camara">Abrir la cámara</button><button type="button" id="disparar" class="lleno" hidden>Tomar la foto</button><label class="boton">Elegir un archivo<input type="file" id="archivo" accept="image/*"></label></div>
 <label class="linea" id="l-360" hidden><input type="checkbox" name="es360"> Es una foto 360 completa</label>
 <div class="dos"><label>Lugar<input name="lugar" maxlength="80" list="lugares" autocomplete="off"><datalist id="lugares"></datalist></label><label>Año o fecha<input name="fecha" maxlength="10" inputmode="numeric" placeholder="1987 o 14/03/1987" autocomplete="off"></label></div>
+<label>Región de la foto<select name="region" required><option value="">Elige una región</option></select></label>
 <label>Cómo llegar<select name="vehiculo"><option value="auto">Según la fecha</option><option value="carreta">En carreta</option><option value="sulky">En sulky</option><option value="kombi">En Kombi</option><option value="gol">En un Volkswagen de los 90</option></select></label>
 <div class="de-relato"></div><p class="nota">La foto y la historia se guardan en esta computadora. Las ve quien entre a esta sala.</p></div>
 <footer><p class="error" role="alert"></p><button class="lleno">Sumar la foto</button></footer></form></dialog>

@@ -2,6 +2,7 @@
 import http from 'node:http'; import https from 'node:https'; import fs from 'node:fs'; import fsp from 'node:fs/promises'
 import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { REGIONES, REGION_EJEMPLO } from './publico/regiones.mjs'
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), PUB = path.join(RAIZ, 'publico')
 const DATOS = process.env.VOLVER_DATOS || path.join(RAIZ, 'datos'), MEDIOS = path.join(DATOS, 'medios'), LIBRO = path.join(DATOS, 'recuerdos.json')
 const PUERTO = +(process.env.PUERTO || 4170), P_SALA = PUERTO + 1, P_SEGURO = PUERTO + 2
@@ -14,10 +15,12 @@ const ejemplos = [
   ['galeria', 'Campo del molino (ejemplo)', '1952', 'Voz de ejemplo C', nota + 'Dos fotos con el mismo lugar comparten el espacio. Cada una ocupa una parte de la vuelta, y cada una tiene su teléfono.'],
   ['ruta', 'Parador de la ruta (ejemplo)', '1976', 'Voz de ejemplo D', nota + 'Una misma foto puede tener varias voces. Marca otro número para escuchar a otra persona.'],
   ['costa', 'La costa (ejemplo)', '1994', 'Voz de ejemplo F', nota + 'La fecha es de 1994, por eso se llega en un Volkswagen de los noventa.']
-].map(([id, lugar, fecha, persona, texto], i) => ({ id: 'ej-' + id, lugar, fecha, foto: `/ejemplos/${id}.jpg`, vehiculo: 'auto', es360: false, ejemplo: true, creado: i, relatos: [{ id: 'r1', persona, texto }] }))
+].map(([id, lugar, fecha, persona, texto], i) => ({ id: 'ej-' + id, lugar, region: REGION_EJEMPLO['ej-' + id], fecha, foto: `/ejemplos/${id}.jpg`, vehiculo: 'auto', es360: false, ejemplo: true, creado: i, relatos: [{ id: 'r1', persona, texto }] }))
 ejemplos[3].relatos.push({ id: 'r2', persona: 'Voz de ejemplo E', texto: 'Esta es la segunda voz de la misma foto, también de ejemplo. Dos personas pueden recordar distinto el mismo día.' })
 
 let libro = fs.existsSync(LIBRO) ? JSON.parse(fs.readFileSync(LIBRO, 'utf8')) : { recuerdos: ejemplos }
+// Los recuerdos de ejemplo que no tenían región la reciben; los familiares siguen sin región (silencio)
+for (const r of libro.recuerdos) if (!r.region && REGION_EJEMPLO[r.id]) r.region = REGION_EJEMPLO[r.id]
 let cola = Promise.resolve()
 const guardar = () => (cola = cola.catch(() => {}).then(async () => { const t = LIBRO + '.tmp'; await fsp.writeFile(t, JSON.stringify(libro, null, 1), { mode: 0o600 }); await fsp.rename(t, LIBRO) }))
 if (!fs.existsSync(LIBRO)) await guardar()
@@ -84,9 +87,9 @@ async function atender(q, r, local) {
     if (p === '/api/recuerdos' && q.method === 'GET') return json(r, 200, { recuerdos: libro.recuerdos, local })
     if (p === '/api/vivo') { r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' }); r.write('retry: 2000\n\n'); r.local = local; oyentes.add(r); q.on('close', () => oyentes.delete(r)); return }
     if (p === '/api/recuerdos' && q.method === 'POST') {
-      const d = await cuerpo(q); const lugar = txt(d.lugar, 80, 'Falta el lugar.'), fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('La fecha necesita al menos un año, por ejemplo 1987.')
+      const d = await cuerpo(q); const lugar = txt(d.lugar, 80, 'Falta el lugar.'), fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('La fecha necesita al menos un año, por ejemplo 1987.'); if (!REGIONES[d.region]) mal('Elige una región de la lista.')
       const rel = await relato(d), foto = await medio(d.foto, 'foto')
-      const m = { id: crypto.randomBytes(6).toString('hex'), lugar, fecha, foto, vehiculo: ['carreta', 'sulky', 'kombi', 'gol'].includes(d.vehiculo) ? d.vehiculo : 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: [rel] }
+      const m = { id: crypto.randomBytes(6).toString('hex'), lugar, region: d.region, fecha, foto, vehiculo: ['carreta', 'sulky', 'kombi', 'gol'].includes(d.vehiculo) ? d.vehiculo : 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: [rel] }
       libro.recuerdos.push(m); await guardar(); avisar('nuevo', m); return json(r, 201, m)
     }
     let k
