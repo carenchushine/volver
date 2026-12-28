@@ -268,3 +268,11 @@ html body #videoteca .casete.con-voz img,html body #indice .casete.con-voz img{f
 html body #videoteca .casete .entrar:hover img{filter:none}
 .puerta img{filter:grayscale(1) contrast(1.5)}.puerta.con-voz img{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-40deg)}
 #linea button.con-voz{box-shadow:inset 0 -4px 0 var(--rojo)}
+
+/* cambiar la fecha desde la sala */
+#b-fecha{position:fixed;z-index:2;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 2.3em);transform:translateX(-50%);font-size:.66em;min-height:30px;opacity:.85}
+#ed-fecha{position:fixed;z-index:4;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 2.6em);transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;align-items:end;justify-content:center;width:max-content;max-width:calc(100vw - 24px);padding:12px;background:var(--grano),rgba(16,15,20,.95);border-left:6px solid var(--rojo)}
+#ed-fecha label{font-size:.75em}#ed-fecha input{width:11em}#ed-fecha button{font-size:.75em}#ed-fecha .error{width:100%;font-size:.7em;text-align:center}
+.portada #b-fecha,.viaja #b-fecha,.lobby #b-fecha,.proyecta #b-fecha,.cerca #b-fecha,.cuenta #b-fecha,.saliendo #b-fecha,.fechando #b-fecha,.lobby #ed-fecha,.viaja #ed-fecha{display:none}
+.quieto #b-fecha{opacity:.25}
+@media (max-width:760px){#b-fecha{top:104px}#ed-fecha{top:104px}}

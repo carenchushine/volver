@@ -25,6 +25,9 @@ const trazo = (x, pts, ancho) => { x.lineWidth = ancho; x.lineCap = 'round'; x.l
 const poli = (x, pts) => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill() }
 const copa = (x, r, cx, cy, rx, ry, n) => { for (let i = 0; i < n; i++) elipse(x, cx + (r() - .5) * rx * 2, cy + (r() - .5) * ry * 2, rx * (.28 + r() * .3), ry * (.28 + r() * .3)) }
 const DIBUJOS = {
+  columna: (x) => { trazo(x, [[0, 0], [0, -7]], .2); trazo(x, [[-1, -6.6], [1, -6.6]], .09); for (const a of [-.9, .9]) trazo(x, [[a, -6.6], [a + 9, -5.9]], .025) },
+  antena: (x) => { trazo(x, [[0, 0], [0, -9]], .1); for (let y = 6.5; y < 9; y += .5) trazo(x, [[-.9 + (y - 6.5) * .25, -y], [.9 - (y - 6.5) * .25, -y]], .05) },
+  generador: (x) => { trazo(x, [[0, 0], [0, -14]], .45); for (let i = 0; i < 3; i++) { const a = i * 2.094 + .4; trazo(x, [[0, -14], [Math.cos(a) * 6, -14 + Math.sin(a) * 6]], .35) } },
   mata: (x, r) => { for (let i = 0; i < 14; i++) { const a = (r() - .5) * 1.5, l = .2 + r() * .45; trazo(x, [[(r() - .5) * .5, 0], [Math.sin(a) * l, -l]], .028) } },
   roca: (x, r) => poli(x, [[-.9, 0], [-.7, -.35 - r() * .3], [-.15, -.55 - r() * .5], [.45, -.4 - r() * .3], [.95, 0]]),
   duna: (x, r) => { x.beginPath(); x.moveTo(-6, 0); x.quadraticCurveTo(-1, -1.3 - r(), 6, 0); x.fill() },
@@ -49,14 +52,16 @@ const DIBUJOS = {
   edificio: (x, r) => { const w = 2 + r() * 4, h = 4 + r() * r() * 14, c = x.fillStyle; x.fillRect(-w / 2, -h, w, h); x.fillRect(-w / 4, -h - .8, w / 3, .8); for (let y = 1.2; y < h - .6; y += 1.1) for (let a = -w / 2 + .35; a < w / 2 - .5; a += .8) if (r() > .68) { x.fillStyle = r() > .2 ? 'rgba(255,210,140,.85)' : 'rgba(170,210,255,.7)'; x.fillRect(a, -y, .36, .55) } x.fillStyle = c },
 }
 
-export function pintarPaisaje(region, W = 4096) {
-  const d = R[region] || R.hogar, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), r = azar(region || 'hogar')
+// Época de un año: 0 antes de 1940, 1 hasta 1969, 2 los setenta, 3 ochenta y noventa, 4 desde 2000
+export const epocaDe = anio => anio < 1940 ? 0 : anio < 1970 ? 1 : anio < 1980 ? 2 : anio < 2000 ? 3 : 4
+export function pintarPaisaje(region, W = 4096, { epoca = 3, evento = '', semilla = '' } = {}) {
+  const d = R[region] || R.hogar, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), r = azar((region || 'hogar') + semilla)
   const ppr = W / TAU, hor = H / 2, Yel = e => (.5 - e / Math.PI) * H, Ys = dist => Yel(Math.atan(-OJO / dist))
   const enRueda = f => { for (const k of [-W, 0, W]) { x.save(); x.translate(k, 0); f(); x.restore() } }
-  if (d.casa) { casa(x, W, H, r, Yel, Ys, ppr, enRueda); return grano(x, c, r) }
+  if (d.casa) { casa(x, W, H, r, Yel, Ys, ppr, enRueda, epoca); adornos(x, W, H, r, Yel, Ys, ppr, enRueda, evento); return grano(x, c, r) }
   // cielo, sol o luna y nubes
   const g = x.createLinearGradient(0, H * .1, 0, hor); g.addColorStop(0, d.cielo[0]); g.addColorStop(.6, d.cielo[1]); g.addColorStop(1, d.cielo[2]); x.fillStyle = g; x.fillRect(0, 0, W, hor)
-  const [az, el, luz] = d.sol, sx = W / 2 + az * ppr, sy = Yel(el)
+  const [azBase, el, luz] = d.sol, az = azBase + (r() - .5) * 1.6, sx = W / 2 + az * ppr, sy = Yel(el)
   enRueda(() => { const s = x.createRadialGradient(sx, sy, 0, sx, sy, H * .3); s.addColorStop(0, luz); s.addColorStop(.06, luz); s.addColorStop(.09, mezcla(luz, d.cielo[2], .4) + 'aa'); s.addColorStop(1, luz + '00'); x.fillStyle = s; x.fillRect(sx - H * .3, sy - H * .3, H * .6, H * .6) })
   x.filter = `blur(${W / 500}px)`
   for (let i = 0; i < 70; i++) { const cx = r() * W, e = .06 + r() * r() * .6, w = W * (.02 + r() * .06); x.fillStyle = mezcla(d.cielo[r() > .5 ? 1 : 2], '#ffffff', r() * .45) + (r() > .5 ? '66' : '3d'); enRueda(() => { for (let k = 0; k < 6; k++) elipse(x, cx + (k - 3) * w * .28, Yel(e) + Math.sin(k * 2.1) * w * .04, w * .3, w * (.05 + .03 * Math.sin(k))) }) }
@@ -85,6 +90,9 @@ export function pintarPaisaje(region, W = 4096) {
   const puestos = []
   for (const [tipo, n, desde, hasta] of d.cosas) for (let i = 0; i < n; i++) puestos.push({ tipo, dist: desde + (hasta - desde) * r(), px: r() * W, s: .75 + r() * .55, color: tipo === 'mata' ? d.pasto : tipo === 'roca' ? mezcla(d.suelo[0], '#777777', .25) : tipo === 'duna' ? d.suelo[1] : mezcla('#14110f', d.suelo[0], .4) })
   if (d.pasto) for (let i = 0; i < (d.ralo ?? 900); i++) puestos.push({ tipo: 'mata', dist: 4.5 + r() ** 1.3 * 15, px: r() * W, s: .5 + r() * .5, color: mezcla(d.pasto, d.suelo[0], r() * .7) })
+  const deEpoca = [[['molino', 1, 14, 26], ['poste', 16, 6, 24]], [['molino', 2, 16, 34], ['poste', 14, 8, 30]], [['columna', 16, 9, 40], ['auto', 2, 12, 24]], [['columna', 20, 8, 40], ['antena', 3, 18, 40]], [['farol', 9, 9, 28], ['generador', 4, 40, 60]]][epoca]
+  for (const [tipo, n, desde, hasta] of deEpoca) for (let i = 0; i < n; i++) puestos.push({ tipo, dist: desde + (hasta - desde) * r(), px: r() * W, s: .8 + r() * .4, color: mezcla('#14110f', d.suelo[0], .4) })
+  adornos(x, W, H, r, Yel, Ys, ppr, enRueda, evento)
   puestos.sort((a, b) => b.dist - a.dist)
   for (const o of puestos) {
     if (d.mar && o.dist > 28 && o.tipo !== 'faro' && o.tipo !== 'bote') continue
@@ -98,28 +106,70 @@ export function pintarPaisaje(region, W = 4096) {
   const b = x.createLinearGradient(0, hor - H * .06, 0, hor + H * .03); b.addColorStop(0, d.bruma + '00'); b.addColorStop(.65, d.bruma + '59'); b.addColorStop(1, d.bruma + '00'); x.fillStyle = b; x.fillRect(0, hor - H * .06, W, H * .09)
   return grano(x, c, r)
 }
-// Una habitación: paredes empapeladas, piso de tablas, ventanas con luz, lámparas y cuadros
-function casa(x, W, H, r, Yel, Ys, ppr, enRueda) {
-  const zocalo = Ys(5.2), g = x.createLinearGradient(0, 0, 0, zocalo); g.addColorStop(0, '#1d1210'); g.addColorStop(.55, '#6e4436'); g.addColorStop(1, '#8a5a40'); x.fillStyle = g; x.fillRect(0, 0, W, zocalo)
-  for (let px = 0; px < W; px += W / 96) { x.fillStyle = '#00000022'; x.fillRect(px, 0, W / 300, zocalo); x.fillStyle = '#f0c89018'; for (let y = H * .12; y < zocalo - 30; y += 70) { elipse(x, px + W / 180, y + (px % 2) * 30, 7, 11) } }
-  const s = x.createLinearGradient(0, zocalo, 0, H); s.addColorStop(0, '#5a3a24'); s.addColorStop(1, '#1c100a'); x.fillStyle = s; x.fillRect(0, zocalo, W, H - zocalo)
-  x.strokeStyle = '#120a0699'; for (let dist = 1.5; dist < 5.2; dist *= 1.11) { x.lineWidth = 9 / dist; x.beginPath(); x.moveTo(0, Ys(dist)); x.lineTo(W, Ys(dist)); x.stroke(); for (let px = r() * 300; px < W; px += 1.3 * ppr / dist) { x.beginPath(); x.moveTo(px, Ys(dist)); x.lineTo(px, Ys(dist * 1.11)); x.stroke() } }
-  x.fillStyle = '#2a170f'; x.fillRect(0, zocalo - H * .014, W, H * .022); x.fillRect(0, Yel(.02), W, H * .006)
-  for (let i = 0; i < 8; i++) {
-    const cx = (i + .5) / 8 * W
-    enRueda(() => {
-      if (i % 2) { const w = W * .05, y = Yel(.26), h = H * .2, lg = x.createLinearGradient(0, y, 0, y + h); lg.addColorStop(0, '#f8e3b8'); lg.addColorStop(1, '#c98f74'); x.fillStyle = '#2a170f'; x.fillRect(cx - w / 2 - 14, y - 14, w + 28, h + 28); x.fillStyle = lg; x.fillRect(cx - w / 2, y, w, h); x.fillStyle = '#2a170f'; x.fillRect(cx - 4, y, 8, h); x.fillRect(cx - w / 2, y + h * .45, w, 8)
-        for (const k of [-1, 1]) { x.fillStyle = '#7a2f3ccc'; poli(x, [[cx + k * w * .52, y - 20], [cx + k * w * .9, y - 20], [cx + k * w * .8, y + h * 1.25], [cx + k * w * .44, y + h * 1.25], [cx + k * w * .66, y + h * .6]]) }
-        const brillo = x.createRadialGradient(cx, zocalo + H * .08, 0, cx, zocalo + H * .08, W * .08); brillo.addColorStop(0, '#ffd9a052'); brillo.addColorStop(1, '#ffd9a000'); x.fillStyle = brillo; x.fillRect(cx - W * .08, zocalo, W * .16, H * .18) }
-      else { for (let k = 0; k < 3; k++) { const w = W * (.012 + r() * .012), h = w * (1 + r() * .4), px = cx + (k - 1) * W * .026, py = Yel(.2 - (k % 2) * .07); x.fillStyle = '#c39a5c'; x.fillRect(px - w / 2 - 7, py - 7, w + 14, h + 14); x.fillStyle = mezcla('#3a2c2a', '#b08a6a', r()); x.fillRect(px - w / 2, py, w, h) }
-        const ly = Yel(.08), halo = x.createRadialGradient(cx + W * .045, ly, 4, cx + W * .045, ly, W * .06); halo.addColorStop(0, '#ffe6b4ee'); halo.addColorStop(.15, '#ffc880aa'); halo.addColorStop(1, '#ffc88000'); x.fillStyle = halo; x.fillRect(cx - W * .02, ly - W * .06, W * .13, W * .12); x.fillStyle = '#e9c58c'; poli(x, [[cx + W * .037, ly], [cx + W * .053, ly], [cx + W * .058, ly + H * .04], [cx + W * .032, ly + H * .04]]); x.fillStyle = '#1b0f0a'; x.fillRect(cx + W * .0437, ly + H * .04, W * .0026, zocalo - ly - H * .02)
-          x.fillRect(cx - W * .04, zocalo - H * .075, W * .07, H * .018); x.fillRect(cx - W * .035, zocalo - H * .06, W * .006, H * .075); x.fillRect(cx + W * .018, zocalo - H * .06, W * .006, H * .075) }
-    })
+// Una habitación que cambia con la época: paredes, piso, muebles y luz
+function casa(x, W, H, r, Yel, Ys, ppr, enRueda, ep) {
+  const zocalo = Ys(5.2), P = [['#140c07', '#4a3220', '#5e4128'], ['#20161c', '#8a6470', '#a68088'], ['#241808', '#94662a', '#b08236'], ['#1c1418', '#6a5058', '#86646a'], ['#2a2c32', '#8c9098', '#aab0b8']][ep]
+  const g = x.createLinearGradient(0, 0, 0, zocalo); P.forEach((col, i) => g.addColorStop(i * .5, col)); x.fillStyle = g; x.fillRect(0, 0, W, zocalo)
+  // paredes
+  if (ep === 0) for (let px = 0; px < W; px += W / 70) { x.fillStyle = r() > .5 ? '#00000040' : '#ffffff0d'; x.fillRect(px, 0, W / 70 - 5, zocalo); x.fillStyle = '#000000aa'; x.fillRect(px, 0, 5, zocalo) }
+  if (ep === 1) for (let y = H * .08; y < zocalo - 30; y += 92) for (let px = (y % 2) * 60; px < W; px += 118) { x.fillStyle = '#f6dcc830'; for (let k = 0; k < 5; k++) elipse(x, px + Math.cos(k * 1.256) * 17, y + Math.sin(k * 1.256) * 17, 13, 13); x.fillStyle = '#3a101c55'; elipse(x, px, y, 9, 9) }
+  if (ep === 2) for (let y = H * .06; y < zocalo - 40; y += 150) for (let px = 0; px < W; px += 150) for (let k = 3; k > 0; k--) { x.fillStyle = k % 2 ? '#f2c65a40' : '#3a220855'; elipse(x, px + 75, y + 75, k * 23, k * 23) }
+  if (ep === 3) for (let px = 0; px < W; px += W / 110) { x.fillStyle = '#00000033'; x.fillRect(px, 0, W / 320, zocalo); x.fillStyle = '#ffffff14'; x.fillRect(px + W / 220, 0, 3, zocalo) }
+  if (ep === 4) for (let y = Yel(.34), f = 0; y < zocalo - 8; y += 34, f++) for (let px = (f % 2) * 45; px < W; px += 92) if (Math.sin(px / W * TAU * 3) > .25) { x.fillStyle = mezcla('#7a4234', '#b06a50', r()); x.fillRect(px, y, 86, 28) }
+  // piso
+  const s = x.createLinearGradient(0, zocalo, 0, H); s.addColorStop(0, ['#3a2615', '#8a8078', '#6e4a1c', '#7a5230', '#70747c'][ep]); s.addColorStop(1, ['#0e0804', '#2c2824', '#24160a', '#24160c', '#24262a'][ep]); x.fillStyle = s; x.fillRect(0, zocalo, W, H - zocalo)
+  for (let dist = 1.5, f = 0; dist < 5.2; dist *= ep === 1 ? 1.17 : 1.11, f++) {
+    const y0 = Ys(dist * (ep === 1 ? 1.17 : 1.11)), y1 = Ys(dist), paso = (ep === 1 ? .8 : ep === 3 ? .45 : 1.4) * ppr / dist
+    if (ep === 1) { for (let px = (f % 2) * paso; px < W; px += paso * 2) { x.fillStyle = '#17120fcc'; x.fillRect(px, y0, paso, y1 - y0) } continue }
+    if (ep === 2) { for (let i = 0; i < 900; i++) { x.strokeStyle = r() > .5 ? '#e0a84455' : '#3a240c88'; x.lineWidth = 3; const px = r() * W, y = y0 + r() * (y1 - y0); x.beginPath(); x.moveTo(px, y); x.lineTo(px + (r() - .5) * 14, y - r() * 12); x.stroke() } continue }
+    x.strokeStyle = ep === 4 ? '#ffffff14' : '#120a0699'; x.lineWidth = 9 / dist; x.beginPath(); x.moveTo(0, y1); x.lineTo(W, y1); x.stroke()
+    if (ep !== 4) for (let px = r() * paso; px < W; px += paso) { x.beginPath(); x.moveTo(px, y1); x.lineTo(px + (ep === 3 ? (f % 2 ? 1 : -1) * paso * .7 : 0), y0); x.stroke() }
   }
+  x.fillStyle = '#160c08'; x.fillRect(0, zocalo - H * .014, W, H * .022); if (ep < 4) x.fillRect(0, Yel(.02), W, H * .006)
+  // muebles y luces, en ocho tramos barajados para que ninguna habitación sea igual a otra
+  const MUEBLES = [['ventana', 'candil', 'retratos', 'baul'], ['ventana', 'radio', 'retratos', 'lampara'], ['tele', 'lampara', 'ventana', 'cuadros'], ['tele', 'ventana', 'cintas', 'lampara'], ['ventana', 'guirnalda', 'planta', 'estante']][ep]
+  const orden = Array.from({ length: 8 }, (_, i) => MUEBLES[i % 4]).sort(() => r() - .5), giro = r()
+  orden.forEach((cosa, i) => enRueda(() => MUEBLE[cosa](x, (i + giro) / 8 * W, W, H, r, Yel, zocalo, ep)))
+}
+const halo = (x, cx, cy, radio, color) => { const g = x.createRadialGradient(cx, cy, 2, cx, cy, radio); g.addColorStop(0, color + 'ee'); g.addColorStop(.2, color + '88'); g.addColorStop(1, color + '00'); x.fillStyle = g; x.fillRect(cx - radio, cy - radio, radio * 2, radio * 2) }
+const mesa = (x, cx, W, H, y, ancho) => { x.fillStyle = '#1b0f0a'; x.fillRect(cx - ancho / 2, y - H * .075, ancho, H * .018); for (const k of [-.45, .38]) x.fillRect(cx + k * ancho, y - H * .06, W * .006, H * .078) }
+const MUEBLE = {
+  ventana: (x, cx, W, H, r, Yel, z, ep) => { const w = W * (ep === 4 ? .075 : .046), y = Yel(.26), h = H * .2; x.fillStyle = '#160c08'; x.fillRect(cx - w / 2 - 14, y - 14, w + 28, h + 28)
+    const g = x.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, ['#c9a878', '#f8e3b8', '#ffd9a0', '#cfd8ee', '#1a2140'][ep]); g.addColorStop(1, ['#6a4a30', '#c98f74', '#c06a3a', '#7a86a8', '#4a3a58'][ep]); x.fillStyle = g; x.fillRect(cx - w / 2, y, w, h)
+    if (ep === 4) for (let i = 0; i < 90; i++) { x.fillStyle = r() > .3 ? '#ffdf9a' : '#a8d0ff'; x.fillRect(cx - w / 2 + r() * w * .97, y + h * (.45 + r() * .52), 6, 9) }
+    x.fillStyle = '#160c08'; x.fillRect(cx - 4, y, 8, h); if (ep < 4) { x.fillRect(cx - w / 2, y + h * .45, w, 8); for (const k of [-1, 1]) { x.fillStyle = ['#2c1a12', '#7a2f3c', '#8a6418', '#4a3448'][ep] + 'dd'; poli(x, [[cx + k * w * .52, y - 20], [cx + k * w * .92, y - 20], [cx + k * w * .82, y + h * 1.25], [cx + k * w * .46, y + h * 1.25], [cx + k * w * .68, y + h * .6]]) } } },
+  candil: (x, cx, W, H, r, Yel, z) => { mesa(x, cx, W, H, z, W * .05); halo(x, cx, z - H * .11, W * .045, '#ffb45a'); x.fillStyle = '#20120a'; x.fillRect(cx - 10, z - H * .1, 20, H * .028); x.fillStyle = '#fff0c0'; elipse(x, cx, z - H * .11, 7, 17) },
+  lampara: (x, cx, W, H, r, Yel, z) => { const y = Yel(.07); halo(x, cx, y, W * .06, '#ffd090'); x.fillStyle = '#e9c58c'; poli(x, [[cx - W * .008, y], [cx + W * .008, y], [cx + W * .013, y + H * .04], [cx - W * .013, y + H * .04]]); x.fillStyle = '#160c08'; x.fillRect(cx - 5, y + H * .04, 10, z - y - H * .03) },
+  retratos: (x, cx, W, H, r, Yel) => { for (let k = 0; k < 3; k++) { const w = W * (.012 + r() * .011), h = w * 1.35, px = cx + (k - 1) * W * .028, py = Yel(.2 - (k % 2) * .08); x.fillStyle = '#a98446'; elipse(x, px, py + h / 2, w / 2 + 9, h / 2 + 9); x.fillStyle = mezcla('#2e2422', '#a88468', r()); elipse(x, px, py + h / 2, w / 2, h / 2); x.fillStyle = '#e0c4a8'; elipse(x, px, py + h * .4, w * .16, w * .2) } },
+  cuadros: (x, cx, W, H, r, Yel) => { for (let k = 0; k < 4; k++) { const w = W * (.012 + r() * .016), px = cx + (k - 1.5) * W * .024, py = Yel(.24 - r() * .14); x.fillStyle = '#201008'; x.fillRect(px - w / 2 - 6, py - 6, w + 12, w + 12); x.fillStyle = mezcla('#e8a83c', '#3a6a6a', r()); x.fillRect(px - w / 2, py, w, w); x.fillStyle = '#00000066'; elipse(x, px, py + w * .6, w * .3, w * .2) } },
+  baul: (x, cx, W, H, r, Yel, z) => { x.fillStyle = '#2a1709'; x.fillRect(cx - W * .03, z - H * .07, W * .06, H * .08); x.fillStyle = '#8a6a30'; for (const k of [-.022, 0, .022]) x.fillRect(cx + k * W - 4, z - H * .07, 8, H * .08) },
+  radio: (x, cx, W, H, r, Yel, z) => { mesa(x, cx, W, H, z, W * .07); const w = W * .042, h = H * .085, y = z - H * .075 - h; x.fillStyle = '#4a2812'; x.beginPath(); x.roundRect(cx - w / 2, y, w, h, 42); x.fill(); x.fillStyle = '#c8a86a'; for (let i = 0; i < 7; i++) x.fillRect(cx - w * .36 + i * w * .11, y + h * .14, w * .05, h * .42); halo(x, cx, y + h * .76, W * .014, '#ffcf7a') },
+  tele: (x, cx, W, H, r, Yel, z, ep) => { mesa(x, cx, W, H, z, W * .075); const w = W * .058, h = H * .11, y = z - H * .075 - h; x.fillStyle = ep === 2 ? '#8a4a1c' : '#1a1a1e'; x.beginPath(); x.roundRect(cx - w / 2, y, w, h, ep === 2 ? 60 : 18); x.fill(); halo(x, cx - w * .08, y + h / 2, w * 1.1, '#9fc4ff'); x.fillStyle = '#cfe2ff'; x.beginPath(); x.roundRect(cx - w * .4, y + h * .12, w * .66, h * .74, ep === 2 ? 36 : 12); x.fill(); x.fillStyle = '#0c0c10'; for (let y2 = y + h * .14; y2 < y + h * .85; y2 += 12) x.fillRect(cx - w * .4, y2, w * .66, 4); x.strokeStyle = '#222'; x.lineWidth = 7; for (const k of [-1, 1]) { x.beginPath(); x.moveTo(cx, y); x.lineTo(cx + k * w * .35, y - h * .5); x.stroke() } },
+  cintas: (x, cx, W, H, r, Yel, z) => { for (let f = 0; f < 3; f++) { const y = Yel(.19 - f * .09); x.fillStyle = '#20100a'; x.fillRect(cx - W * .05, y, W * .1, 14); for (let px = cx - W * .048; px < cx + W * .046; px += 26) { const h = H * (.035 + r() * .012); x.fillStyle = mezcla(['#101014', '#8a2a2a', '#2a4a6a', '#c8c0b0'][Math.floor(r() * 4)], '#000000', r() * .3); x.fillRect(px, y - h, 22, h); x.fillStyle = '#e8e0d0'; x.fillRect(px + 4, y - h * .7, 14, h * .35) } } },
+  guirnalda: (x, cx, W, H, r, Yel) => { x.strokeStyle = '#101010'; x.lineWidth = 4; const y = Yel(.3); x.beginPath(); x.moveTo(cx - W * .06, y); x.quadraticCurveTo(cx, y + H * .08, cx + W * .06, y); x.stroke(); for (let i = 0; i <= 8; i++) { const t = i / 8, px = cx - W * .06 + t * W * .12, py = y + H * .16 * t * (1 - t) + 10; halo(x, px, py, 34, '#ffe0a0'); x.fillStyle = '#fff4d0'; elipse(x, px, py, 7, 10) } },
+  planta: (x, cx, W, H, r, Yel, z) => { x.fillStyle = '#8a4a34'; poli(x, [[cx - 50, z - H * .06], [cx + 50, z - H * .06], [cx + 36, z + H * .01], [cx - 36, z + H * .01]]); for (let i = 0; i < 26; i++) { x.fillStyle = mezcla('#1c4a2a', '#4a7a3a', r()); x.save(); x.translate(cx, z - H * .06); x.rotate((r() - .5) * 2.2); elipse(x, 0, -H * (.03 + r() * .09), 17, H * .03); x.restore() } },
+  estante: (x, cx, W, H, r, Yel, z) => { for (let f = 0; f < 2; f++) { const y = Yel(.17 - f * .11); x.fillStyle = '#d8d4cc'; x.fillRect(cx - W * .045, y, W * .09, 10); for (let i = 0; i < 5; i++) { x.fillStyle = mezcla('#22303a', '#d8a860', r()); const px = cx - W * .038 + i * W * .018; r() > .5 ? elipse(x, px, y - 26, 22, 26) : x.fillRect(px - 18, y - 60, 36, 60) } } },
+}
+// Si el recuerdo tiene un evento etiquetado, el lugar lo celebra
+function adornos(x, W, H, r, Yel, Ys, ppr, enRueda, evento) {
+  const e = (evento || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (!e) return
+  const tira = (y, caida, pinta) => { for (let i = 0; i < 16; i++) { const cx = (i + .5) / 16 * W; enRueda(() => { x.strokeStyle = '#1a1212'; x.lineWidth = 3; x.beginPath(); x.moveTo(cx - W / 32, y); x.quadraticCurveTo(cx, y + caida * 2, cx + W / 32, y); x.stroke(); for (let k = 1; k < 8; k++) { const t = k / 8; pinta(cx - W / 32 + t * W / 16, y + 4 * caida * t * (1 - t), k + i) } }) } }
+  if (/cumple|fiesta/.test(e)) { tira(Yel(.33), H * .02, (px, py, i) => { x.fillStyle = i % 2 ? '#f2e8d8' : '#c0392b'; poli(x, [[px - 22, py], [px + 22, py], [px, py + 54]]) }); for (let i = 0; i < 24; i++) { const px = r() * W, py = Yel(.02 + r() * .22); x.fillStyle = mezcla('#e8e0d0', '#c0392b', r()); elipse(x, px, py, 34, 44); x.strokeStyle = '#1a1212'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py + 44); x.lineTo(px + 10, py + 150); x.stroke() } }
+  else if (/casamiento|boda|bautismo|comunion/.test(e)) for (let i = 0; i < 90; i++) { const px = r() * W, py = Ys(2.4 + r() * 2.6), h = 30 + r() * 60; halo(x, px, py - h, 46, '#ffd890'); x.fillStyle = '#f4ecdc'; x.fillRect(px - 6, py - h, 12, h) }
+  else if (/viaje|vacaciones/.test(e)) for (let i = 0; i < 9; i++) { const px = r() * W, py = Ys(3 + r() * 2), w = 110 + r() * 90; x.fillStyle = mezcla('#5a3018', '#2a4a5a', r()); x.beginPath(); x.roundRect(px - w / 2, py - w * .65, w, w * .65, 14); x.fill(); x.strokeStyle = '#1a0e08'; x.lineWidth = 9; x.strokeRect(px - w * .16, py - w * .8, w * .32, w * .15) }
+  else tira(Yel(.33), H * .02, (px, py) => { x.fillStyle = '#f4ecdc'; elipse(x, px, py, 9, 9) })
 }
 function grano(x, c, r) {
   const t = document.createElement('canvas'); t.width = t.height = 256; const g = t.getContext('2d'), d = g.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data.set([v, v, v, 22], i) } g.putImageData(d, 0, 0)
   x.fillStyle = x.createPattern(t, 'repeat'); x.fillRect(0, 0, c.width, c.height); return c
 }
 // Color de lo que flota en el aire de cada sala
+// Cómo se mueve lo que flota en cada lugar, y la atmósfera: matiz (solo en salas grises), luz y bruma
+export const AMBIENTE_SALA = {
+  'Pampa': ['polvo', [1.12, 1.04, .84], .03, .1], 'Costa atlántica': ['viento', [.88, 1.02, 1.12], .08, .16], 'Patagonia': ['viento', [.84, .95, 1.16], -.04, .24],
+  'Andes': ['nieve', [.86, .96, 1.18], .05, .12], 'Noroeste': ['polvo', [1.18, 1.02, .76], .08, .06], 'Puna': ['nieve', [.9, .94, 1.18], .1, .02],
+  'Chaco': ['polvo', [1.06, 1.1, .8], -.02, .2], 'Mesopotamia': ['lluvia', [.88, 1.12, .86], -.08, .34], 'Litoral': ['luciernagas', [.94, 1.08, .92], -.06, .38],
+  'Cuyo': ['hojas', [1.16, 1.0, .8], .04, .06], 'Buenos Aires': ['lluvia', [.96, .9, 1.16], -.14, .28], 'Monte y sierras': ['luciernagas', [.9, 1.1, .9], -.03, .18],
+}
+export const AMBIENTE_CASA = [['polvo', [1.2, 1.02, .76], -.08, 0], ['polvo', [1.08, 1.02, .92], .02, 0], ['polvo', [1.16, 1.06, .76], -.02, 0], ['polvo', [1, 1, 1], -.05, 0], ['polvo', [.88, .97, 1.14], .06, 0]]
 export const AIRE = { 'Pampa': '#ffd9a0', 'Costa atlántica': '#ffffff', 'Patagonia': '#e8eef4', 'Andes': '#ffffff', 'Noroeste': '#ffc890', 'Puna': '#f4ead8', 'Chaco': '#f3e39a', 'Mesopotamia': '#e8f49a', 'Litoral': '#ffe27a', 'Cuyo': '#ffe4b4', 'Buenos Aires': '#c9b8ff', 'Monte y sierras': '#eaf2b4' }

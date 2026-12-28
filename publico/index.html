@@ -19,6 +19,8 @@
 <div id="mapa-pie"><button id="mapa-abrir" hidden></button><button id="mapa-saltar" hidden>Llegar ya</button></div></section>
 <button id="b-atras">◀◀ Volver</button>
 <p id="rotulo" aria-live="polite"></p>
+<button type="button" id="b-fecha" hidden>✎ Cambiar fecha</button>
+<form id="ed-fecha" novalidate hidden><label>Año o fecha<input name="fecha" maxlength="10" autocomplete="off" inputmode="numeric" placeholder="1987 o 14/03/1987"></label><button class="lleno">Guardar</button><button type="button" id="fecha-no">Cancelar</button><p class="error" role="alert"></p></form>
 <nav id="linea" aria-label="Recuerdos por año"></nav>
 <button class="puerta" id="puerta-ant" hidden></button><button class="puerta" id="puerta-sig" hidden></button>
 <div id="etiquetas"></div>

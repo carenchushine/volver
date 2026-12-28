@@ -21,17 +21,32 @@ void main(){ vUv=uv; vec3 d=position; float h=texture2D(uHondo,uv).r;
 export const laminaV = /* glsl */`
 varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
 export const laminaF = /* glsl */`
-uniform sampler2D uImg; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uI,uAsp,uColor,uRojo; varying vec2 vUv; ${comun}
+uniform sampler2D uImg; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uI,uAsp,uColor,uRojo,uEpoca; uniform vec3 uTinte; varying vec2 vUv; ${comun}
 void main(){
-  vec2 b=vec2(.014/uAsp,.014); float fila=floor(vUv.y*240.); float banda=smoothstep(.05,0.,abs(vUv.y-fract(uT*.07)*1.3+.15));
-  vec2 q=(vUv-b)/(1.-2.*b); q.x+=(hash(vec2(fila,floor(uT*9.)))-.5)*(.0016+.008*banda)/uAsp;   /* tracking */ float dentro=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);
+  // el borde de la copia cambia con la época
+  float ep=uEpoca; float ancho=ep<.5?.075:ep<1.5?.036:ep<2.5?.048:ep<3.5?.03:.008;
+  vec2 b=vec2(ancho/uAsp,ancho); float fila=floor(vUv.y*240.); float banda=smoothstep(.05,0.,abs(vUv.y-fract(uT*.07)*1.3+.15));
+  vec2 q=(vUv-b)/(1.-2.*b); q.x+=(hash(vec2(fila,floor(uT*9.)))-.5)*(.0016+.008*banda)/uAsp;
+  float dentro=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);
+  vec2 m=(q-.5)*vec2(uAsp,1.); vec2 medio=vec2(uAsp,1.)*.5;
+  float afuera=0.;
+  if(ep>1.5&&ep<2.5){ vec2 e=abs(m)-medio+.07; dentro*=step(length(max(e,0.)),.07); }                 // setenta: puntas redondeadas
+  if(ep>.5&&ep<1.5){ vec2 e=vUv*vec2(uAsp,1.)*46.; float diente=.5+.5*sin(e.x*3.14159)*sin(e.y*3.14159); vec2 o=min(vUv,1.-vUv)*vec2(uAsp,1.); afuera=step(min(o.x,o.y),diente*.012); } // cincuenta: borde dentado
+  if(afuera>.5) discard;
   float tn=uRojo;
-  vec3 f=texture2D(uImg,clamp(q,0.,1.)).rgb; float l=clamp((brillo(f)-.5)*1.08+.5,0.,1.)*.82;
+  vec3 f=texture2D(uImg,clamp(q,0.,1.)).rgb; float contraste=ep<.5?.82:ep<1.5?1.35:ep<2.5?.95:ep<3.5?1.12:1.22; float l=clamp((brillo(f)-.5)*contraste+.5,0.,1.)*.82;
+  if(ep<.5){ l=l*.86+.07; l+=(hash(floor(vUv*420.)+floor(uT*12.))-.5)*.14; l*=1.-.8*smoothstep(.34,.52,length((q-.5)*vec2(1.,1.06))); l+=step(.9985,hash(vec2(floor(q.x*500.),floor(uT*7.))))*.35; }  // antiguas: veladas y ovaladas
+  if(ep>1.5&&ep<2.5) l=l*.9+.05;
   float mia=(uVozI<-.5)?0.:(1.-step(.5,abs(uI-uVozI)))*uVoz;
   vec3 col=mix(tono(l,tn),f*.96,max(mia*.95,uColor*.9));
   col*=1.-.28*(uVozI<-.5?0.:uVoz*(1.-mia/max(uVoz,.001)));
+  col*=mix(uTinte,vec3(1.),max(tn,mia));
   col*=1.-.07*step(.5,fract(vUv.y*220.));
-  col=mix(vec3(.17,.14,.18)+.22*hash(vec2(fila,floor(uT*9.)+7.))*(.4+banda),col,dentro);
+  vec3 papel=vec3(.80,.77,.70);
+  if(ep<.5){ float r1=min(min(vUv.x*uAsp,(1.-vUv.x)*uAsp),min(vUv.y,1.-vUv.y)); papel=vec3(.13,.09,.06)*(1.+.9*smoothstep(.5,1.,sin(r1*330.)))+vec3(.3,.22,.1)*step(abs(r1-.062),.004); }  // marco de madera
+  else if(ep>1.5&&ep<2.5) papel=vec3(.86,.78,.56);
+  else if(ep>3.5) papel=vec3(.04);
+  col=mix(papel+.2*hash(vec2(fila,floor(uT*9.)+7.))*banda,col,dentro);
   float llega=step(uForma*1.3,hash(floor(vUv*vec2(160.*uAsp,160.)))*.5+ruido(vUv*vec2(9.,5.))*.5+.02);
   col=mix(col,vec3(hash(vUv*700.+uT)*.5),llega*(1.-step(.999,uForma)));
   gl_FragColor=vec4(col,mix(tn,tn*.5,mia)); }`

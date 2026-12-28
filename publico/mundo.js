@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as S from './sombras.js'
 import { REGIONES } from './regiones.mjs'
-import { pintarPaisaje, AIRE } from './paisaje.js'
+import { pintarPaisaje, epocaDe, AMBIENTE_SALA, AMBIENTE_CASA } from './paisaje.js'
 import { mergeGeometries } from './lib/utils/BufferGeometryUtils.js'
 // Texturas de madera, corteza y tablas hechas con canvas: vetas, juntas y sombra suave arriba-abajo. Sin archivos.
 const TEX = {}, MADERAS = { poste: ['#4a3424', 'vetas'], mesa: ['#5b3f26', 'tablas'], banco: ['#6e4e2e', 'tablas'], caja: ['#8a6a45', 'tablas'], tronco: ['#3d3026', 'corteza'] }
@@ -176,7 +176,7 @@ export class Mundo {
     const hd = document.createElement('canvas'); hd.width = 48; hd.height = 24; const hx = hd.getContext('2d'); hx.filter = 'none'; hx.drawImage(c, 0, 0, 48, 24); const th = new THREE.CanvasTexture(hd); th.wrapS = THREE.RepeatWrapping; th.generateMipmaps = false; th.minFilter = THREE.LinearFilter
     for (const k of ['uFoto', 'uMasc', 'uHondo']) this.ue[k].value.dispose()
     this.ue.uFoto.value = tx; this.ue.uMasc.value = tm; this.ue.uHondo.value = th; this.ue.uN.value = n; this.ue.uTonoBase.value = sitio.tono || 0; this.ue.uForma.value = 0; this.ue.uVoz.value = 0; this.ue.uVozI.value = -1; this.activo = -1
-    this.sitio = sitio; this.ims = ims; this.cerca = false; this.mFov = 74; this.#ponerEntorno(); this.#ponerLaminas(); this.#ponerTelefonos(n); this.giro = null; this.yaw = this.centro(indice); this.pitch = 0; this.vYaw = 0; this.mPaso.set(0, 0, 0)
+    this.sitio = sitio; this.indice = indice; this.ims = ims; this.cerca = false; this.mFov = 74; this.#ponerEntorno(); this.#ponerLaminas(); this.#ponerTelefonos(n); this.giro = null; this.yaw = this.centro(indice); this.pitch = 0; this.vYaw = 0; this.mPaso.set(0, 0, 0)
   }
   // Pinta cielo, suelo y siluetas de la región en la textura de la foto. Quedan detrás de las fotos: solo se ven donde no hay foto.
   #paisaje(x, W, H, region) {
@@ -206,25 +206,48 @@ export class Mundo {
   }
   // La regla del color: rojo si alguien ya contó este recuerdo; gris si sigue en silencio
   #voz(i) { return this.sitio?.recuerdos[i]?.relatos.length ? 1 : 0 }
+  #epoca(i) { const r = this.sitio?.recuerdos[i]; return !r || r.sinFecha ? 3 : epocaDe(+r.fecha.slice(0, 4)) }
+  // [qué flota, matiz, luz, bruma]: lo decide la región; sin región, la época de la habitación
+  #atmosfera(i) { const region = this.sitio?.recuerdos[i]?.region; return AMBIENTE_SALA[region] || AMBIENTE_CASA[this.#epoca(i)] }
   // El lugar que rodea la foto: panorama de la región y algo que flota en el aire. Las fotos 360 son su propio entorno.
   #ponerEntorno() {
-    const es360 = this.sitio.recuerdos.some(r => r.es360), region = this.sitio.recuerdos.find(r => r.region)?.region || 'hogar'
+    const es360 = this.sitio.recuerdos.some(r => r.es360), rec = this.sitio.recuerdos[this.indice || 0] || this.sitio.recuerdos[0], region = rec.region || 'hogar', epoca = this.#epoca(this.indice || 0)
     if (!this.entorno) {
-      const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, uniforms: { uImg: { value: null }, uF: this.ue.uForma, uVoz: this.ue.uVoz, uT: this.g.uT, uRojo: { value: 0 } },
+      const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, uniforms: { uImg: { value: null }, uF: this.ue.uForma, uVoz: this.ue.uVoz, uT: this.g.uT, uRojo: { value: 0 }, uTinte: { value: new THREE.Vector3(1, 1, 1) }, uExpo: { value: 0 }, uBruma: { value: 0 } },
         vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: 'uniform sampler2D uImg; uniform float uF,uVoz,uT; uniform float uRojo; varying vec3 p; ' + S.comun + ' void main(){ vec3 d=normalize(p); vec2 u=vec2(atan(d.x,-d.z)/6.2831853+.5, .5+asin(clamp(d.y,-1.,1.))/3.1415927); vec3 c=texture2D(uImg,u).rgb; float l=clamp((brillo(c)-.46)*1.45+.44,0.,1.); float tn=uRojo; vec3 o=tono(l,tn); o=mix(o,c,uVoz*.85); o*=.93+.02*sin(uT*7.3)+.015*sin(uT*2.1); o*=(.25+.75*uF)*(1.-.25*uVoz); gl_FragColor=vec4(o,tn*(1.-uVoz)); }' })
+        fragmentShader: 'uniform sampler2D uImg; uniform float uF,uVoz,uT; uniform float uRojo,uExpo,uBruma; uniform vec3 uTinte; varying vec3 p; ' + S.comun + ' void main(){ vec3 d=normalize(p); vec2 u=vec2(atan(d.x,-d.z)/6.2831853+.5, .5+asin(clamp(d.y,-1.,1.))/3.1415927); vec3 c=texture2D(uImg,u).rgb; float l=clamp((brillo(c)-.46)*1.45+.44+uExpo,0.,1.); float bruma=uBruma*exp(-pow(d.y*5.,2.))*(.75+.5*ruido(vec2(u.x*26.+uT*.06,u.y*40.))); l=mix(l,.62,bruma); float tn=uRojo; vec3 o=tono(l,tn)*mix(uTinte,vec3(1.),tn); o=mix(o,c,uVoz*.85); o*=.93+.02*sin(uT*7.3)+.015*sin(uT*2.1); o*=(.25+.75*uF)*(1.-.25*uVoz); gl_FragColor=vec4(o,tn*(1.-uVoz)); }' })
       this.entorno = new THREE.Mesh(new THREE.SphereGeometry(8, 96, 64), mat); this.entorno.renderOrder = -2; this.entorno.frustumCulled = false; this.lugar.add(this.entorno)
       const N = 420, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = Math.random() * TAU, r = 5.6 + Math.random() * 2; p.set([Math.sin(a) * r, -1.5 + Math.random() * 6, -Math.cos(a) * r], i * 3) }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3))
       const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 15); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32)
       this.aire = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: .06, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending })); this.aire.frustumCulled = false; this.lugar.add(this.aire); this.paisajes3 = new Map()
     }
-    this.entorno.visible = !es360; this.aire.visible = !es360 && !!AIRE[region]; this.esfera.visible = es360
+    this.entorno.visible = !es360; this.aire.visible = !es360; this.esfera.visible = es360
     if (es360) return
-    let tx = this.paisajes3.get(region)
-    if (!tx) { tx = new THREE.CanvasTexture(pintarPaisaje(region, matchMedia('(pointer:coarse)').matches ? 2048 : 4096)); tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; tx.wrapS = THREE.RepeatWrapping
-      if (this.paisajes3.size > 2) { const [k, v] = this.paisajes3.entries().next().value; v.dispose(); this.paisajes3.delete(k) } this.paisajes3.set(region, tx) }
-    this.entorno.material.uniforms.uImg.value = tx; if (AIRE[region]) this.aire.material.color.set(0xf4f2f6)
+    const clave = [region, epoca, rec.evento || '', rec.id].join('|')
+    let tx = this.paisajes3.get(clave)
+    if (!tx) { tx = new THREE.CanvasTexture(pintarPaisaje(region, matchMedia('(pointer:coarse)').matches ? 2048 : 4096, { epoca, evento: rec.evento, semilla: rec.id })); tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; tx.wrapS = THREE.RepeatWrapping
+      if (this.paisajes3.size > 2) { const [k, v] = this.paisajes3.entries().next().value; v.dispose(); this.paisajes3.delete(k) } this.paisajes3.set(clave, tx) }
+    const [flota, tinte, expo, bruma] = this.#atmosfera(this.indice || 0), u = this.entorno.material.uniforms
+    u.uImg.value = tx; u.uTinte.value.set(...tinte); u.uExpo.value = expo; u.uBruma.value = bruma
+    // lo que flota: polvo que sube, nieve y lluvia que caen, viento de costado, luciérnagas u hojas
+    const fiesta = /cumple|fiesta/i.test(rec.evento || ''); this.flota = fiesta ? 'hojas' : flota
+    const m = this.aire.material; m.size = { polvo: .05, viento: .05, nieve: .09, lluvia: .07, luciernagas: .13, hojas: .12 }[this.flota]; m.opacity = this.flota === 'lluvia' ? .45 : .7; m.color.set(0xf4f2f6)
+    this.aire.scale.set(1, 1, 1); this.aire.rotation.set(0, 0, 0); this.aire.position.set(0, 0, 0)
+  }
+  #moverAire(dt) {
+    const a = this.aire.geometry.attributes.position, t = this.t, k = this.flota
+    for (let i = 0; i < a.count; i++) {
+      let x = a.getX(i), y = a.getY(i), z = a.getZ(i)
+      if (k === 'nieve') { y -= dt * (.35 + (i % 5) * .06); x += Math.sin(t + i) * dt * .15 }
+      else if (k === 'lluvia') y -= dt * (5 + (i % 4))
+      else if (k === 'hojas') { y -= dt * (.45 + (i % 3) * .15); x += Math.sin(t * 2 + i) * dt * .5 }
+      else if (k === 'luciernagas') { x += Math.sin(t * .9 + i * 3) * dt * .35; y += Math.cos(t * 1.1 + i * 7) * dt * .3 }
+      else if (k === 'viento') { const an = dt * (.22 + (i % 5) * .03), c = Math.cos(an), s = Math.sin(an); [x, z] = [x * c - z * s, x * s + z * c] }
+      else y += dt * (.04 + (i % 4) * .02)
+      if (y < -1.5) y += 6; if (y > 4.5) y -= 6; a.setXYZ(i, x, y, z)
+    }
+    a.needsUpdate = true; if (k === 'luciernagas') this.aire.material.opacity = .45 + Math.sin(t * 3) * .3
   }
   // Ángulo vertical y horizontal de lo que se ve, según la ventana
   #vista() {
@@ -244,7 +267,7 @@ export class Mundo {
       const a = im.width / im.height
       const w = Math.min(ancho, hueco, alto * a), h = w / a
       const tx = new THREE.CanvasTexture(im); tx.anisotropy = 8
-      const u = this.ue, mat = new THREE.ShaderMaterial({ vertexShader: S.laminaV, fragmentShader: S.laminaF, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, uniforms: { uImg: { value: tx }, uColor: { value: 0 }, uRojo: { value: this.#voz(i) }, uI: { value: i }, uAsp: { value: a }, uT: this.g.uT, uForma: u.uForma, uN: u.uN, uTonoBase: u.uTonoBase, uVoz: u.uVoz, uVozI: u.uVozI } })
+      const u = this.ue, mat = new THREE.ShaderMaterial({ vertexShader: S.laminaV, fragmentShader: S.laminaF, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, uniforms: { uImg: { value: tx }, uColor: { value: 0 }, uRojo: { value: this.#voz(i) }, uEpoca: { value: this.#epoca(i) }, uTinte: { value: new THREE.Vector3(...this.#atmosfera(i)[1]) }, uI: { value: i }, uAsp: { value: a }, uT: this.g.uT, uForma: u.uForma, uN: u.uN, uTonoBase: u.uTonoBase, uVoz: u.uVoz, uVozI: u.uVozI } })
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), c = this.centro(i)
       m.position.set(Math.sin(c) * D, 0, -Math.cos(c) * D); m.rotation.y = -c; m.renderOrder = -1; m.frustumCulled = false
       m.userData = { i, foto: tx }; this.lugar.add(m); this.laminas.push(m)
@@ -387,7 +410,7 @@ export class Mundo {
     this.fov = suave(this.fov, this.mFov, 6, dt); this.paso.lerp(this.mPaso, 1 - Math.exp(-4 * dt)); this.nieve = Math.max(0, this.nieve - dt * 2.4); this.barrido = this.barrido * Math.exp(-7 * dt); this.blanco = Math.max(0, this.blanco - dt * 1.9)
     this.entrada = Math.max(0, (this.entrada || 0) - dt / 3.6)
     if (this.egreso) { this.egreso.t += dt; if (this.egreso.t > 1.1) this.egreso.fin() }
-    if (this.aire?.visible) { this.aire.rotation.y += dt * .012; this.aire.position.y = Math.sin(this.t * .25) * .18 }
+    if (this.aire?.visible) this.#moverAire(dt)
     const f = this.ue.uForma; if (this.sitio && !this.viaje) f.value = Math.min(1, f.value + dt * .55)
     this.ue.uVoz.value = suave(this.ue.uVoz.value, this.activo >= 0 ? 1 : 0, 1.6, dt)
     let planos, escena, vert = false

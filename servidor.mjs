@@ -133,7 +133,10 @@ async function atender(q, r, local) {
     if ((k = /^\/api\/recuerdos\/([\w-]+)$/.exec(p)) && q.method === 'PATCH') {
       if (!local) return json(r, 403, { error: 'Solo se puede corregir desde la computadora que abrió la sala.' })
       const m = libro.recuerdos.find(x => x.id === k[1]); if (!m) return json(r, 404, { error: 'Esa foto ya no está.' })
-      const e = etiquetas(await cuerpo(q)); delete m.evento; delete m.provincia; delete m.coordenadas; if (e.fecha !== m.fecha) { delete m.sinFecha; delete m.fechaMuestra } Object.assign(m, e); await guardar(); avisar('todo', {}); return json(r, 200, m)
+      const d = await cuerpo(q)
+      // desde la sala se puede corregir solo la fecha; guardarla la da por confirmada
+      if (d.soloFecha) { const fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('Escribe un año, como 1987, o una fecha completa.'); m.fecha = fecha; delete m.sinFecha; delete m.fechaMuestra; await guardar(); avisar('todo', {}); return json(r, 200, m) }
+      const e = etiquetas(d); delete m.evento; delete m.provincia; delete m.coordenadas; if (e.fecha !== m.fecha) { delete m.sinFecha; delete m.fechaMuestra } Object.assign(m, e); await guardar(); avisar('todo', {}); return json(r, 200, m)
     }
     if ((k = /^\/api\/recuerdos\/([\w-]+)$/.exec(p)) && q.method === 'DELETE') {
       if (!local) return json(r, 403, { error: 'Solo se puede quitar desde la computadora que abrió la sala.' })

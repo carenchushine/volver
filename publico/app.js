@@ -43,7 +43,7 @@ async function traer() { const d = await pedir('/api/recuerdos'); recuerdos = d.
 // ---------- rótulos ----------
 const osd = { estado(t) { $('#osd-estado').firstChild.data = t }, fecha(t) { $('#osd-fecha').textContent = t }, lugar(t) { $('#osd-lugar').textContent = t } }
 let ultimoFrente = null
-function rotular(forzar) { if (!sitio || viajando) return; const r = sitio.recuerdos[mundo.frente().i]; if (!r || (!forzar && r === ultimoFrente)) return; ultimoFrente = r; osd.fecha(r.sinFecha ? '--.--.----' : verFecha(r.fecha)); osd.lugar(r.lugar); $('#rotulo').textContent = [cuando(r) + (r.fechaMuestra ? ' (fecha de muestra)' : ''), r.evento, r.lugar.replace(/[\s\-–·,]+$/, '')].filter(Boolean).join('  ·  '); pintaRecorrido() }
+function rotular(forzar) { if (!sitio || viajando) return; const r = sitio.recuerdos[mundo.frente().i]; if (!r || (!forzar && r === ultimoFrente)) return; ultimoFrente = r; osd.fecha(r.sinFecha ? '--.--.----' : verFecha(r.fecha)); osd.lugar(r.lugar); $('#b-fecha').hidden = !local || PROY; if (!$('#ed-fecha').hidden && editandoFecha !== r.id) cerrarFecha(); $('#rotulo').textContent = [cuando(r) + (r.fechaMuestra ? ' (fecha de muestra)' : ''), r.evento, r.lugar.replace(/[\s\-–·,]+$/, '')].filter(Boolean).join('  ·  '); pintaRecorrido() }
 // Puertas a la foto anterior y a la siguiente, y línea de tiempo por año
 function pintaRecorrido() {
   if (PROY) return
@@ -72,6 +72,7 @@ async function volver() {
 let saliendo = false
 async function salirDeSala() {
   if (viajando || enVideoteca || PROY || saliendo) return
+  cerrarFecha()
   saliendo = true; colgar(); soltarVideo(); mundo.alejar(); snd.cruzar(-1); document.body.classList.add('saliendo'); await mundo.salir(); saliendo = false; snd.ambiente(null); snd.climaSonido(null); enVideoteca = true; document.body.classList.add('lobby'); indice(); if (desdeMapa) await abrirMapa(); else $('#videoteca .entrar')?.focus({ preventScroll: true }); document.body.classList.remove('saliendo'); mundo.egreso = null
 }
 // Mapa de puertas: la otra forma de elegir sala
@@ -410,6 +411,24 @@ async function cargarCarpeta() {
   return { hechos, fallos }
 }
 for (const b of $$('.de-carpeta')) b.onclick = cargarCarpeta
+
+// ---------- cambiar la fecha sin salir de la sala ----------
+let editandoFecha = null
+function cerrarFecha() { editandoFecha = null; $('#ed-fecha').hidden = true; document.body.classList.remove('fechando') }
+$('#b-fecha').onclick = () => {
+  const r = sitio?.recuerdos[mundo.frente().i]; if (!r) return; if (contando) colgar()
+  editandoFecha = r.id; const f = $('#ed-fecha'); f.fecha.value = r.sinFecha ? '' : verFecha(r.fecha).replaceAll('.', '/'); $('.error', f).textContent = ''; f.hidden = false; document.body.classList.add('fechando'); f.fecha.focus(); f.fecha.select()
+}
+$('#fecha-no').onclick = cerrarFecha
+$('#ed-fecha').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); cerrarFecha() } }
+$('#ed-fecha').onsubmit = async e => {
+  e.preventDefault(); const f = e.target, er = $('.error', f), id = editandoFecha, fecha = leerFecha(f.fecha.value); er.textContent = ''
+  if (!fecha) return void (er.textContent = 'Escribe un año, como 1987, o una fecha, como 14/03/1987.')
+  try {
+    const r = await pedir('/api/recuerdos/' + id, 'PATCH', { soloFecha: true, fecha }); const i = recuerdos.findIndex(x => x.id === id); if (i >= 0) recuerdos[i] = r
+    cerrarFecha(); await refrescar(id); ultimoFrente = null; rotular(true); avisar(`Fecha guardada: ${verFecha(r.fecha)}`)
+  } catch (q) { er.textContent = q.message }
+}
 
 // ---------- latido ----------
 let ant = performance.now(), mirado = -1, tMirada = 0
