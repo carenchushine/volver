@@ -166,10 +166,11 @@ function grano(x, c, r) {
 // Color de lo que flota en el aire de cada sala
 // Cómo se mueve lo que flota en cada lugar, y la atmósfera: matiz (solo en salas grises), luz y bruma
 export const AMBIENTE_SALA = {
-  'Pampa': ['polvo', [1.12, 1.04, .84], .03, .1], 'Costa atlántica': ['viento', [.88, 1.02, 1.12], .08, .16], 'Patagonia': ['viento', [.84, .95, 1.16], -.04, .24],
-  'Andes': ['nieve', [.86, .96, 1.18], .05, .12], 'Noroeste': ['polvo', [1.18, 1.02, .76], .08, .06], 'Puna': ['nieve', [.9, .94, 1.18], .1, .02],
-  'Chaco': ['polvo', [1.06, 1.1, .8], -.02, .2], 'Mesopotamia': ['lluvia', [.88, 1.12, .86], -.08, .34], 'Litoral': ['luciernagas', [.94, 1.08, .92], -.06, .38],
-  'Cuyo': ['hojas', [1.16, 1.0, .8], .04, .06], 'Buenos Aires': ['lluvia', [.96, .9, 1.16], -.14, .28], 'Monte y sierras': ['luciernagas', [.9, 1.1, .9], -.03, .18],
+  'Pampa': ['polvo', [1.34, 1.08, .6], .08, .12, 1.45, .1], 'Costa atlántica': ['viento', [.7, 1.04, 1.3], .18, .34, 1.1, 0], 'Patagonia': ['viento', [.62, .86, 1.42], -.02, .46, 1.35, .2],
+  'Andes': ['nieve', [.72, .92, 1.42], .14, .22, 1.7, 0], 'Noroeste': ['polvo', [1.46, .98, .52], .16, .06, 1.6, 0], 'Puna': ['nieve', [.86, .82, 1.45], .2, 0, 1.9, 0],
+  'Chaco': ['polvo', [1.14, 1.2, .55], -.05, .36, 1.3, .25], 'Mesopotamia': ['lluvia', [.66, 1.26, .72], .02, .6, 1.25, .25], 'Litoral': ['luciernagas', [.76, 1.2, .9], .06, .66, 1.3, .3],
+  'Cuyo': ['hojas', [1.4, .98, .56], .06, .08, 1.5, .1], 'Buenos Aires': ['lluvia', [.88, .78, 1.38], -.06, .5, 1.65, .4], 'Monte y sierras': ['luciernagas', [.72, 1.2, .8], -.14, .3, 1.5, .45],
 }
-export const AMBIENTE_CASA = [['polvo', [1.2, 1.02, .76], -.08, 0], ['polvo', [1.08, 1.02, .92], .02, 0], ['polvo', [1.16, 1.06, .76], -.02, 0], ['polvo', [1, 1, 1], -.05, 0], ['polvo', [.88, .97, 1.14], .06, 0]]
+// sin región, manda la época: candil, sol de tarde, ámbar, penumbra de televisor, luz fría
+export const AMBIENTE_CASA = [['polvo', [1.42, .94, .5], .06, 0, 1.8, .7], ['polvo', [1.18, 1.08, .78], .17, .14, .9, .1], ['polvo', [1.48, 1.02, .34], .02, .08, 1.35, .35], ['polvo', [.9, .92, 1.2], -.12, 0, 1.75, .6], ['polvo', [.62, .98, 1.42], .2, .05, 1.2, 0]]
 export const AIRE = { 'Pampa': '#ffd9a0', 'Costa atlántica': '#ffffff', 'Patagonia': '#e8eef4', 'Andes': '#ffffff', 'Noroeste': '#ffc890', 'Puna': '#f4ead8', 'Chaco': '#f3e39a', 'Mesopotamia': '#e8f49a', 'Litoral': '#ffe27a', 'Cuyo': '#ffe4b4', 'Buenos Aires': '#c9b8ff', 'Monte y sierras': '#eaf2b4' }

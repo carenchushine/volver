@@ -17,6 +17,18 @@ const placa = (texto, w, h, px, color, borde, filo) => {
   x.lineWidth = px * .045; x.strokeStyle = color; x.fillStyle = color; x.strokeText(texto, w / 2, h / 2 + px * .03); x.fillText(texto, w / 2, h / 2 + px * .03)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t
 }
+// El año pintado a brocha sobre la madera: pintura gastada, con chorreaduras. Sin placa ni luz propia
+const pintada = texto => {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 300; const x = c.getContext('2d'), R = Math.random; x.textAlign = 'center'; x.textBaseline = 'middle'
+  let px = 250; x.font = `${px}px Cinta, monospace`; while (x.measureText(texto).width > 590 && px > 40) x.font = `${px -= 6}px Cinta, monospace`
+  x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = 'rgba(8,6,6,.92)'; x.strokeText(texto, 320, 140); x.lineWidth = 8; x.strokeStyle = x.fillStyle = '#efece4'; x.strokeText(texto, 320, 140); x.fillText(texto, 320, 140)
+  const ancho = x.measureText(texto).width
+  for (let i = 0; i < 9; i++) { const cx = 320 - ancho / 2 + R() * ancho; x.fillStyle = 'rgba(232,228,218,.75)'; x.fillRect(cx, 140 + px * .25, 3 + R() * 5, 20 + R() * 75) }
+  x.globalCompositeOperation = 'destination-out'
+  for (let i = 0; i < 1500; i++) { x.fillStyle = `rgba(0,0,0,${.25 + R() * .6})`; x.fillRect(R() * 640, R() * 300, 1 + R() * 5, 1 + R() * 3) }
+  for (let i = 0; i < 14; i++) { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(R() * 640, R() * 300, 60 + R() * 160, 1 + R() * 2) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t
+}
 // Luz cálida de adentro: más viva al centro, se apaga hacia el marco
 const resplandor = () => { const c = document.createElement('canvas'); c.width = 128; c.height = 234; const x = c.getContext('2d'), g = x.createRadialGradient(64, 130, 8, 64, 120, 140); g.addColorStop(0, '#ffffff'); g.addColorStop(.45, '#b9a58e'); g.addColorStop(1, '#3a2a22'); x.fillStyle = g; x.fillRect(0, 0, 128, 234); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
 const burbuja = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 4, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,.15)'); g.addColorStop(.7, 'rgba(255,255,255,.5)'); g.addColorStop(.85, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) }
@@ -40,7 +52,7 @@ void main(){ vec2 c=vUv*2.-1.; c*=1.+vec2(.022,.032)*c.yx*c.yx*uTubo; vec2 u=c*.
   u.x+=(hash(vec2(fila,t))-.5)*.00035*uTubo+banda*(hash(vec2(fila,t+3.))-.5)*.006;
   vec2 d=vec2(.0016,0.)+(u-.5)*.0024; vec3 col=vec3(texture2D(uA,u+d).r,texture2D(uA,u).g,texture2D(uA,u-d).b);
   vec3 halo=texture2D(uB,u).rgb*.6+texture2D(uC,u).rgb*.9; col+=halo*(.18+.22*uHondo);
-  float l=pow(clamp(brillo(col),0.,1.),1./2.2); l=clamp((l-.27-(1.-uHondo)*.06)*1.42+.34,0.,1.); l=mix(l,1.,uLuz);
+  float l=pow(clamp(brillo(col),0.,1.),1./2.2); l=clamp((l-.28-(1.-uHondo)*.06)*1.62+.33,0.,1.); l=mix(l,1.,uLuz);
   float tn=smoothstep(.015,.11,col.r-max(col.g,col.b));       // rojo solo donde hay una voz
   vec3 o=tono(l,tn);
   o+=brillo(halo)*mix(vec3(.50,.50,.52),vec3(.78,.16,.09),tn)*.3;
@@ -48,7 +60,8 @@ void main(){ vec2 c=vUv*2.-1.; c*=1.+vec2(.022,.032)*c.yx*c.yx*uTubo; vec2 u=c*.
   float man=ruido(floor(px*vec2(.22,.45))+t*13.7); o+=osc*(smoothstep(.60,.95,man)*vec3(.045,.03,.17)+smoothstep(.72,.98,ruido(floor(px*vec2(.3,.5))+t*5.1+90.))*vec3(.02,.07,.03));
   o+=(hash(floor(px*1.25)+t*1.7)-.5)*mix(.09,.17+uHondo*.05,osc);
   o*=1.-.09*step(.5,fract(px.y*.5));
-  o*=1.-.22*smoothstep(.66,.9,ruido(u*vec2(4.,3.)+floor(uT*5.)*.41));                     // manchas de la cinta
+  o*=1.-.34*smoothstep(.6,.88,ruido(u*vec2(4.,3.)+floor(uT*5.)*.41));
+  o*=1.-.3*smoothstep(.55,.85,ruido(u*vec2(19.,13.)+7.))*ruido(u*vec2(90.,60.));                     // manchas de la cinta
   float raya=step(.9982,hash(vec2(floor(px.y*.7),t+11.)))*step(hash(vec2(t,4.)),u.x)*step(u.x,hash(vec2(t,4.))+.12); o+=raya*.6;
   o+=(1.-smoothstep(0.,.0012,abs(u.x-hash(vec2(floor(uT*.7),2.)))))*step(.6,hash(vec2(floor(uT*.7),5.)))*.2;
   vec2 q=u-.5; o*=1.-dot(q,q)*.85*uTubo;
@@ -120,13 +133,17 @@ export class MapaPuertas {
   #nave() {
     this.arquitectura.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose() } }); this.arquitectura.clear()
     const piedra = new THREE.MeshStandardMaterial({ color: 0x5a6670, roughness: .95, map: this.mugre }), poner = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); this.arquitectura.add(o); return o }
+    const gris = piedra, roja = piedra.clone(); roja.color.set(0xc0281a)
     const tramos = Math.ceil((-this.fondo + 30) / PASO)
     for (let k = -1; k < tramos; k++) {
       const z = 4 - k * PASO
-      for (const x of [-9.5, 9.5]) { poner(new THREE.CylinderGeometry(.55, .75, 22, 18), piedra, x, 2.6, z); poner(new THREE.BoxGeometry(2, .5, 2), piedra, x, -8.2, z); poner(new THREE.BoxGeometry(1.7, .45, 1.7), piedra, x, 13.8, z); for (const y of NIVELES) poner(new THREE.TorusGeometry(.78, .14, 8, 24).rotateX(PI / 2), piedra, x, y - .5, z); for (let a = 0; a < 8; a++) poner(new THREE.CylinderGeometry(.09, .11, 21.6, 6), piedra, x + Math.cos(a * PI / 4) * .65, 2.7, z + Math.sin(a * PI / 4) * .65) }
+      for (const x of [-9.5, 9.5]) { const piedra = x < 0 ? roja : gris; poner(new THREE.CylinderGeometry(.55, .75, 22, 18), piedra, x, 2.6, z); poner(new THREE.BoxGeometry(2, .5, 2), piedra, x, -8.2, z); poner(new THREE.BoxGeometry(1.7, .45, 1.7), piedra, x, 13.8, z); for (const y of NIVELES) poner(new THREE.TorusGeometry(.78, .14, 8, 24).rotateX(PI / 2), piedra, x, y - .5, z); for (let a = 0; a < 8; a++) poner(new THREE.CylinderGeometry(.09, .11, 21.6, 6), piedra, x + Math.cos(a * PI / 4) * .65, 2.7, z + Math.sin(a * PI / 4) * .65) }
       poner(new THREE.TorusGeometry(9.5, .32, 10, 48, PI), piedra, 0, 14, z); poner(new THREE.TorusGeometry(8.6, .13, 8, 48, PI), piedra, 0, 14, z)
       for (const x of [-9.5, 9.5]) for (const y of [-.7, 7.3, 14]) poner(new THREE.BoxGeometry(.6, .35, PASO), piedra, x, y, z - PASO / 2)
     }
+    // díptico: un muro rojo a un lado y uno gris al otro, sucios los dos
+    const largo = -this.fondo + 80, sucio = this.mugre.clone(); sucio.repeat.set(largo / 9, 3); sucio.needsUpdate = true
+    for (const [lado, color] of [[-1, 0xb0180c], [1, 0x5c5e66]]) poner(new THREE.PlaneGeometry(largo, 40).rotateY(-lado * PI / 2), new THREE.MeshBasicMaterial({ map: sucio, color }), lado * 11.6, 3, this.fondo / 2)
     const z = this.fondo - 26
     const brillo = poner(new THREE.CircleGeometry(5.5, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, .62, .8), fog: false, transparent: true, opacity: .35 }), 0, 5, z)
     for (const r of [6.4, 7.6]) poner(new THREE.TorusGeometry(r, .12, 8, 64), new THREE.MeshBasicMaterial({ color: 0x2f6f88, fog: false, transparent: true, opacity: .5 }), 0, 5, z)
@@ -156,10 +173,9 @@ export class MapaPuertas {
     const derrame = poner(new THREE.PlaneGeometry(4.6, 5.5).rotateX(-PI / 2), material(`uniform vec3 uCol; uniform float uK; void main(){ float a=(1.-smoothstep(.1,.5,abs(vUv.x-.5)*(1.6-vUv.y*.0)))*pow(vUv.y,2.); a*=.85+.3*n(vP.xz*2.+uT*.4); gl_FragColor=vec4(uCol*a*uK,1.); }`, { uT: this.uT, uCol: { value: new THREE.Color(tono[1]) }, uK: { value: .35 } }, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 0, .02, 3.2)
     // el año va en una piedra encastrada en el dintel; el nombre, en una chapa atornillada a la hoja
     const grabado = map => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(.9, .9, .9), fog: false })
-    poner(caja(2.5, 1.02, .5), piedra, 0, 5.02, -.1)
-    const chapa = poner(new THREE.PlaneGeometry(2.3, .86), grabado(placa(s.anio, 580, 216, s.anio.length > 4 ? 150 : 190, '#f6f6f6', 12, filo)), 0, 5.02, .16)
-    poner(new THREE.PlaneGeometry(1.7, .36), grabado(placa(s.titulo.toUpperCase(), 700, 148, 76, '#e8e8e8', 10, filo)), 1.1, 2.42, .2, bisagra)
-    for (const x of [.32, 1.88]) poner(new THREE.SphereGeometry(.035, 8, 6), bronce, x, 2.42, .21, bisagra)
+    const chapa = poner(new THREE.PlaneGeometry(1.95, .914), new THREE.MeshBasicMaterial({ map: pintada(s.anio), transparent: true, depthWrite: false, color: new THREE.Color(.9, .9, .9) }), 1.1, 2.38, .205, bisagra)
+    poner(new THREE.PlaneGeometry(1.7, .36), grabado(placa(s.titulo.toUpperCase(), 700, 148, 76, '#e8e8e8', 10, filo)), 1.1, .9, .2, bisagra)
+    for (const x of [.32, 1.88]) poner(new THREE.SphereGeometry(.035, 8, 6), bronce, x, .9, .21, bisagra)
     g.traverse(o => (o.userData.id = s.id)); g.updateMatrixWorld(true)
     return { ...s, i, nivel, g, lado, bisagra, luz, derrame, chapa, tono: new THREE.Color(tono[1]), cerca: 0, frente: g.localToWorld(V(0, 1.7, 2.6)), dentro: g.localToWorld(V(0, 1.7, -.9)) }
   }
