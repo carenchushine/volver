@@ -1,13 +1,11 @@
 // Todo el sonido ambiente es sintetizado aquí mismo; solo las voces grabadas son reales
 let c, maestro, viaje, activo = true, A, ambLugar = null, amb = null, ambAct = false, ambBaja = false, cl = null, climaEst = null, climaSi = true
-const ruido = () => { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b }
-let R
 const filtro = (t, f, q = .7) => { const n = c.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; return n }
 const cadena = (...n) => { n.reduce((a, b) => (a.connect(b), b)); return n[0] }
 const gan = v => { const g = c.createGain(); g.gain.value = v; return g }
-export function encender() { if (c) { c.resume(); return } c = new (window.AudioContext || webkitAudioContext)(); R = ruido(); maestro = gan(activo ? 1 : 0); maestro.connect(c.destination); A = gan(0); A.connect(maestro); aplicarA(); ambiente(ambLugar); climaSonido(climaEst) }
+export function encender() { if (c) { c.resume(); return } c = new (window.AudioContext || webkitAudioContext)(); maestro = gan(activo ? 1 : 0); maestro.connect(c.destination); A = gan(0); A.connect(maestro); aplicarA(); ambiente(ambLugar); climaSonido(climaEst) }
 export const silencio = si => { activo = !si; if (c) maestro.gain.setTargetAtTime(si ? 0 : 1, c.currentTime, .05) }
-function golpe(f, dur, vol, tipo = 'bandpass', q = 1.2, cuando = 0) { if (!c) return; const t = c.currentTime + cuando, s = c.createBufferSource(), g = gan(0); s.buffer = R; cadena(s, filtro(tipo, f, q), g, maestro); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.start(t, Math.random(), dur + .05) }
+function golpe(f, dur, vol, tipo, q, cuando = 0) { if (!c) return; const t = c.currentTime + cuando, o = c.createOscillator(), g = gan(0); o.type = 'triangle'; o.frequency.setValueAtTime(f * .5, t); o.frequency.exponentialRampToValueAtTime(f * .2, t + dur); g.gain.setValueAtTime(vol * .3, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(maestro); o.start(t); o.stop(t + dur + .02) }
 export const clic = () => { golpe(1500, .05, .5); golpe(420, .09, .5, 'bandpass', 2, .06) }
 // Sin ruido de fondo: el ambiente vuelve en la fase de lugares. La nieve ya no suena.
 export const nieve = () => {}
@@ -30,7 +28,7 @@ function toc(out, f, cuando) { const t = c.currentTime + cuando, o = c.createOsc
 function burbuja(out) { for (let i = 0; i < 4; i++) { const t = c.currentTime + Math.random() * 1.2, o = c.createOscillator(), g = gan(0), f = 280 + Math.random() * 300; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.4, t + .12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.connect(g); g.connect(out); o.start(t); o.stop(t + .18) } }
 function campanita(out, f, vol, cuando) { if (!c) return; const t = c.currentTime + cuando, o = c.createOscillator(), g = gan(0); o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .9); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1) }
 export function parar() { if (!viaje) return; const v = viaje; viaje = null; clearInterval(v.reloj); v.g.gain.setTargetAtTime(0, c.currentTime, .15); setTimeout(() => v.nodos.forEach(n => n.stop()), 900) }
-export function porTelefono(el) { if (!c) return; cadena(c.createMediaElementSource(el), filtro('highpass', 320), filtro('peaking', 1700, .8), filtro('lowpass', 3600), gan(1.1), maestro) }
+export function porTelefono(el) { if (!c) return; cadena(c.createMediaElementSource(el), filtro('highpass', 320), filtro('lowpass', 3600), gan(1), maestro) }
 
 // ---------- Ambiente por lugar (fase 3): todo sintetizado, en bucle suave ----------
 const rnd = (a, b) => a + Math.random() * (b - a)

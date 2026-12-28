@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as S from './sombras.js'
 import { REGIONES } from './regiones.mjs'
+import { mergeGeometries } from './lib/utils/BufferGeometryUtils.js'
 // Texturas de madera, corteza y tablas hechas con canvas: vetas, juntas y sombra suave arriba-abajo. Sin archivos.
 const TEX = {}, MADERAS = { poste: ['#4a3424', 'vetas'], mesa: ['#5b3f26', 'tablas'], banco: ['#6e4e2e', 'tablas'], caja: ['#8a6a45', 'tablas'], tronco: ['#3d3026', 'corteza'] }
 function textura(tipo) {
@@ -39,7 +40,7 @@ export class Mundo {
     this.g = { uT: { value: 0 }, uTonoForz: { value: -1 }, uFx: { value: 1 }, uDist: { value: 0 }, uLargo: { value: 130 }, uCielo: { value: .03 }, uFin: { value: 0 }, uAsfalto: { value: 0 }, uLuz: { value: new THREE.Vector3(.5, .8, .45) } }
     this.cam = new THREE.PerspectiveCamera(74, 1, .05, 400); this.camV = new THREE.PerspectiveCamera(60, 1, .05, 400)
     this.lugar = new THREE.Scene(); this.camino = new THREE.Scene()
-    this.#esfera(); this.#motas(); this.#camino(); this.#cinta(); this.medir(); addEventListener('resize', () => { this.medir(); if (this.sitio && this.ims) { this.#ponerLaminas(); this.#ponerTelefonos(this.ims.length) } })
+    this.#esfera(); this.#motas(); this.#camino(); this.#paisajes(); this.#cinta(); this.medir(); addEventListener('resize', () => { this.medir(); if (this.sitio && this.ims) { this.#ponerLaminas(); this.#ponerTelefonos(this.ims.length) } })
   }
   async cargar() {
     const g = await new GLTFLoader().loadAsync('/modelos.glb'); this.mod = {}
@@ -100,6 +101,7 @@ export class Mundo {
     const cielo = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({ vertexShader: S.caminoV, fragmentShader: S.cieloF, uniforms: u, side: THREE.BackSide, depthWrite: false })); cielo.renderOrder = -1; this.camino.add(cielo)
     const L = 130, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), W = new THREE.Vector3()
     const serie = (geo, calor, n, f) => { const m = this.figura(calor, 0, { defines: { CORRE: '' }, lejos: 1 }); const o = new THREE.InstancedMesh(geo, m, n); for (let i = 0; i < n; i++) { const a = f(i); M.compose(V.set(...a.p), Q.setFromEuler(E.set(...(a.r || [0, 0, 0]))), W.set(...(a.s || [1, 1, 1]))); o.setMatrixAt(i, M) } o.frustumCulled = false; this.camino.add(o); return o }
+    this.serie = serie
     const R = Math.random, hoja = new THREE.BufferGeometry(); hoja.setAttribute('position', new THREE.Float32BufferAttribute([-.035, 0, 0, .035, 0, 0, .14, .62, .05], 3)); hoja.computeVertexNormals()
     this.campo = [serie(hoja, 'gris', 5200, () => { const s = R() < .5 ? -1 : 1; return { p: [s * (2.3 + R() ** 1.8 * 17), 0, R() * L], r: [0, R() * 6.3, (R() - .5) * .5], s: [1, .5 + R(), 1] } }),
       serie(new THREE.CylinderGeometry(.05, .065, 1.25, 6).translate(0, .62, 0), 'blanco', 52, i => ({ p: [i % 2 ? 4.2 : -4.2, 0, (i >> 1) * 5], r: [0, 0, (R() - .5) * .12] })),
@@ -113,6 +115,7 @@ export class Mundo {
     const m = (f, u) => new THREE.ShaderMaterial({ vertexShader: S.plano, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), n = () => ({ value: null }), v = () => ({ value: new THREE.Vector2() })
     this.corte = v(); this.mEst = m(S.estelaF, { uA: n(), uB: n(), uK: { value: 0 } }); this.mBor = m(S.borronF, { uA: n(), uD: v(), uUmbral: { value: 0 }, uCorte: this.corte })
     this.mCin = m(S.cintaF, { ...this.g, uA: n(), uH1: n(), uH2: n(), uNieve: { value: 0 }, uBlanco: { value: 0 }, uBarrido: { value: 0 }, uVin: { value: 1 }, uRes: v(), uCorte: this.corte, uReg: { value: new THREE.Vector3(1, 1, 1) }, uRegK: { value: 0 }, uClima: { value: new THREE.Vector4() }, uCl2: { value: new THREE.Vector2() }, uAgua: { value: 0 } }); this.m360 = m(S.cubo360F, { uCubo: n(), uGiro: { value: 0 } })
+    this.mCrt = m(S.crtF, { uA: n(), uH: n(), uCurva: { value: new THREE.Vector2(.022, .032) }, uT: this.g.uT }); this.crt = true
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2))
     this.tri = new THREE.Mesh(g, this.mCin); this.tri.frustumCulled = false; this.esTri = new THREE.Scene(); this.esTri.add(this.tri); this.camTri = new THREE.Camera()
   }
@@ -121,7 +124,7 @@ export class Mundo {
     const W = this.W = Math.max(2, Math.round(w * k)), H = this.H = Math.max(2, Math.round(h * k)); this.r.setSize(W, H, false)
     for (const x of this.rts || []) x.dispose()
     const rt = (w, h, d) => new THREE.WebGLRenderTarget(Math.max(2, w | 0), Math.max(2, h | 0), { type: THREE.HalfFloatType, depthBuffer: !!d, samples: d ? 4 : 0 })
-    this.rts = [this.rA = rt(W, H, true), this.rB = rt(W, H), this.rC = rt(W, H), this.h1 = rt(W / 4, H / 4), this.h2 = rt(W / 4, H / 4), this.h3 = rt(W / 12, H / 12), this.h4 = rt(W / 12, H / 12)]
+    this.rts = [this.rA = rt(W, H, true), this.rB = rt(W, H), this.rC = rt(W, H), this.rD = rt(W, H), this.h1 = rt(W / 4, H / 4), this.h2 = rt(W / 4, H / 4), this.h3 = rt(W / 12, H / 12), this.h4 = rt(W / 12, H / 12)]
     if (this.salida === '360' && !this.cubo) { this.rCubo = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType }); this.cubo = new THREE.CubeCamera(.05, 400, this.rCubo) }
     this.mCin.uniforms.uRes.value.set(W, H); this.mCin.uniforms.uVin.value = this.salida === 'pantalla' ? 1 : 0; this.ue.uPx.value = H / 700 * 9
   }
@@ -146,6 +149,7 @@ export class Mundo {
     return { ah, av }
   }
   async ponerSitio(sitio, indice = 0) {
+    this.vid = null
     const turno = this.turno = (this.turno || 0) + 1
     const ims = await Promise.all(sitio.recuerdos.map(r => this.#imagen(r.foto).catch(() => null))); if (turno !== this.turno) return
     const max = Math.min(this.r.capabilities.maxTextureSize, matchMedia('(pointer:coarse)').matches ? 2048 : 4096), W = max, H = W / 2, n = ims.length
@@ -210,30 +214,60 @@ export class Mundo {
     for (const m of this.laminas) { this.lugar.remove(m); m.geometry.dispose(); m.material.uniforms.uImg.value.dispose(); m.material.dispose() }
     this.laminas = []; if (!this.sitio) return
     const n = this.ims.length, D = 5, { asp, t } = this.#vista()
-    let arriba = .05, abajo = .08
-    if (this.salida === 'pantalla') { const l = document.getElementById('linea'), b = document.getElementById('barra'); arriba = Math.max((l?.offsetTop || 0) + (l?.offsetHeight || 0) + 10, innerWidth < 760 ? 112 : 64) / innerHeight; abajo = Math.max((b?.offsetHeight || 0) + 26, 64) / innerHeight }
-    const alto = 2 * D * t * Math.max(.5, 1 - arriba - abajo), ancho = 2 * D * t * asp * .93, hueco = n > 1 ? 2 * D * Math.tan(Math.min(Math.PI / n, 1.2)) * .97 : Infinity
+    // los controles se apartan solos, así que la foto usa casi toda la pantalla (un pequeño margen por la curvatura)
+    const alto = 2 * D * t * .95, ancho = 2 * D * t * asp * .96, hueco = n > 1 ? 2 * D * Math.tan(Math.min(Math.PI / n, 1.2)) * .97 : Infinity
     this.ims.forEach((im, i) => {
       if (!im || this.sitio.recuerdos[i].es360 && Math.abs(im.width / im.height - 2) < .08) return
-      const a = im.width / im.height, w = Math.min(ancho, hueco, alto * a), h = w / a
+      const a = im.width / im.height
+      // si la foto casi coincide con la pantalla, la llena entera (recorta menos de un 10 %)
+      const llena = n === 1 && Math.abs(a / asp - 1) < .09, w = llena ? 2 * D * t * Math.max(asp, a) : Math.min(ancho, hueco, alto * a), h = w / a
       const tx = new THREE.CanvasTexture(im); tx.anisotropy = 8
-      const u = this.ue, mat = new THREE.ShaderMaterial({ vertexShader: S.laminaV, fragmentShader: S.laminaF, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, uniforms: { uImg: { value: tx }, uI: { value: i }, uAsp: { value: a }, uT: this.g.uT, uForma: u.uForma, uN: u.uN, uTonoBase: u.uTonoBase, uVoz: u.uVoz, uVozI: u.uVozI } })
+      const u = this.ue, mat = new THREE.ShaderMaterial({ vertexShader: S.laminaV, fragmentShader: S.laminaF, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, uniforms: { uImg: { value: tx }, uColor: { value: 0 }, uI: { value: i }, uAsp: { value: a }, uT: this.g.uT, uForma: u.uForma, uN: u.uN, uTonoBase: u.uTonoBase, uVoz: u.uVoz, uVozI: u.uVozI } })
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), c = this.centro(i)
-      m.position.set(Math.sin(c) * D, D * t * (abajo - arriba), -Math.cos(c) * D); m.rotation.y = -c; m.renderOrder = -1; m.frustumCulled = false
-      this.lugar.add(m); this.laminas.push(m)
+      m.position.set(Math.sin(c) * D, 0, -Math.cos(c) * D); m.rotation.y = -c; m.renderOrder = -1; m.frustumCulled = false
+      m.userData = { i, foto: tx }; this.lugar.add(m); this.laminas.push(m)
     })
+    if (this.vid) this.video(this.vid.i, this.vid.el)
     this.motas.visible = !this.laminas.length  // el polvo no cae sobre las caras
   }
   // El teléfono va a un costado de la foto para no taparla
-  #desvio(n) { const { asp, t } = this.#vista(); return Math.min(Math.atan(t * asp) * .74, .72, n > 1 ? Math.PI / n * .8 : 9) }
+  #desvio(n) { const { asp, t } = this.#vista(); return Math.min(Math.atan(t * asp) * .8, .8, n > 1 ? Math.PI / n * .8 : 9) }
   // Acercarse a un punto de la foto, y volver a verla entera
   acercar(x, y) {
     if (this.viaje || this.portada) return false
-    const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.cam)
+    const r = this.#rayo(x, y)
     const p = r.intersectObjects(this.laminas)[0]?.point; if (!p) return false
     this.cerca = true; this.mFov = 30; this.mirar(Math.atan2(p.x, -p.z), Math.atan2(p.y - this.cam.position.y, Math.hypot(p.x, p.z))); return true
   }
   alejar() { this.cerca = false; this.mFov = 74; this.mirar(this.centro(this.frente().i), 0) }
+  // Paisaje de cada región a los costados del camino; corre con el viaje. Lejos de la ruta para no tapar el vehículo.
+  #paisajes() {
+    const R = Math.random, ent = (a, b) => a + R() * (b - a)
+    const pz = (g, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); n.scale(sx, sy, sz); n.rotateX(rx); n.rotateY(ry); n.rotateZ(rz); n.translate(x, y, z); return n }
+    const cil = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 7), bola = () => new THREE.SphereGeometry(1, 8, 6)
+    const formas = {
+      cactus: ['negro', 44, () => [pz(cil(.2, .24, 4), 0, 2), pz(cil(.11, .12, 1.3), .5, 2, 0, 1, 1, 1, 0, 0, 1.1), pz(cil(.11, .11, 1.1), .95, 2.7), pz(cil(.11, .12, 1.1), -.45, 1.6, 0, 1, 1, 1, 0, 0, -1.1), pz(cil(.1, .1, .9), -.85, 2.2)]],
+      palmeras: ['negro', 36, () => [pz(cil(.14, .22, 7), 0, 3.5), ...Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return pz(new THREE.ConeGeometry(.3, 3, 4), Math.sin(a) * 1.3, 6.8, Math.cos(a) * 1.3, 1, 1, .25, Math.PI / 2 + .35, a) })]],
+      alamos: ['negro', 46, () => [pz(cil(.14, .2, 3), 0, 1.5), pz(bola(), 0, 6.2, 0, 1.1, 4.4, 1.1)]],
+      arbustos: ['negro', 130, () => [pz(bola(), 0, .6, 0, 1.1, .8, 1.1), pz(bola(), .9, .45, .3, .8, .6, .8), pz(bola(), -.8, .4, -.2, .7, .55, .7)]],
+      rocas: ['negro', 60, () => [pz(new THREE.IcosahedronGeometry(1, 0), 0, .5, 0, 1.8, 1.1, 1.4, .4, .7)]],
+      dunas: ['gris', 30, () => [pz(bola(), 0, -.3, 0, 7, 1.6, 5)]],
+      edificios: ['gris', 56, () => [pz(new THREE.BoxGeometry(1, 1, 1), 0, .5)]],
+    }
+    this.paisajes = {}
+    for (const [k, [calor, n, forma]] of Object.entries(formas)) {
+      const o = this.serie(mergeGeometries(forma()), calor, n, i => { const e = ent(.7, 1.4); return { p: [(i % 2 ? 1 : -1) * ent(10.5, 27), 0, R() * 130], r: [0, R() * 6.3, 0], s: k === 'edificios' ? [ent(3, 6), ent(5, 18), ent(3, 6)] : [e, e, e] } })
+      o.visible = false; this.paisajes[k] = o
+    }
+  }
+  paisaje(region) { const tipo = REGIONES[region]?.paisaje.siluetas; for (const [k, o] of Object.entries(this.paisajes)) o.visible = k === tipo }
+  entrar() { this.entrada = this.fx < .5 ? 0 : 1 }
+  // Un video ocupa el lugar de su foto dentro de la sala (null lo quita)
+  video(i, el) {
+    for (const m of this.laminas) { const u = m.material.uniforms; if (u.uImg.value !== m.userData.foto) { u.uImg.value.dispose(); u.uImg.value = m.userData.foto; u.uColor.value = 0 } }
+    this.vid = el ? { i, el } : null; const m = el && this.laminas.find(l => l.userData.i === i); if (!m) return
+    m.material.uniforms.uImg.value = new THREE.VideoTexture(el); m.material.uniforms.uColor.value = 1
+  }
   centro(i) { return i / (this.sitio?.recuerdos.length || 1) * TAU }
   #ponerTelefonos(n) {
     for (const t of this.telefonos) { this.lugar.remove(t.o, t.tubo, t.cable, t.apoyo); t.cable.geometry.dispose() }
@@ -275,8 +309,16 @@ export class Mundo {
   golpe(nieve = .8, barrido = .5) { this.nieve = Math.max(this.nieve, nieve * (this.fx < .5 ? .35 : 1)); this.barrido = Math.max(this.barrido, barrido * (this.fx < .5 ? .2 : 1)) }
   girar(dx, dy) { this.mYaw = null; this.mPitch = null; const k = degToRad(this.fov) / innerHeight; this.yaw -= dx * k; this.pitch = clamp(this.pitch + dy * k, -1.25, 1.25); const t = performance.now(), d = clamp((t - (this.tGiro || 0)) / 1000, .008, .25); this.tGiro = t; this.vYaw = clamp(lerp(this.vYaw, -dx * k / d, .5), -1.6, 1.6) }
   frente() { let m = 0, b = 9; this.telefonos.forEach((t, i) => { const d = Math.abs(corto(this.centro(i) - this.yaw)); if (d < b) { b = d; m = i } }); return { i: m, d: b } }
-  tocar(x, y) { if (this.viaje || this.portada) return -1; const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.cam); const h = r.intersectObjects(this.telefonos.map(t => (t.caja.visible = true, t.caja)))[0]; this.telefonos.forEach(t => (t.caja.visible = false)); return h ? h.object.userData.i : -1 }
-  enPantalla(i) { const t = this.telefonos[i]; if (!t) return null; const v = t.o.localToWorld(new THREE.Vector3(0, .24, 0)).project(this.cam); return v.z > 1 || Math.abs(v.x) > 1.1 ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight } }
+  // De un punto de la pantalla al punto de la escena que se ve ahí (y al revés)
+  #curvar(nx, ny, inversa) {
+    if (!this.crt || this.salida !== 'pantalla') return [nx, ny]
+    const k = this.mCrt.uniforms.uCurva.value
+    if (!inversa) return [nx * (1 + k.x * ny * ny), ny * (1 + k.y * nx * nx)]
+    let x = nx, y = ny; for (let i = 0; i < 4; i++) { x = nx / (1 + k.x * y * y); y = ny / (1 + k.y * x * x) } return [x, y]
+  }
+  #rayo(x, y) { const r = new THREE.Raycaster(), [nx, ny] = this.#curvar(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); r.setFromCamera(new THREE.Vector2(nx, ny), this.cam); return r }
+  tocar(x, y) { if (this.viaje || this.portada) return -1; const r = this.#rayo(x, y); const h = r.intersectObjects(this.telefonos.map(t => (t.caja.visible = true, t.caja)))[0]; this.telefonos.forEach(t => (t.caja.visible = false)); return h ? h.object.userData.i : -1 }
+  enPantalla(i) { const t = this.telefonos[i]; if (!t) return null; const v = t.o.localToWorld(new THREE.Vector3(0, .24, 0)).project(this.cam); if (v.z > 1 || Math.abs(v.x) > 1.1) return null; const [x, y] = this.#curvar(v.x, v.y, true); return { x: (x + 1) / 2 * innerWidth, y: (1 - y) / 2 * innerHeight } }
   // ---------- viaje ----------
   viajar(vehiculo) {
     this.colgar(); const c = COCHE[vehiculo]; for (const k in this.coches) this.coches[k].visible = k === vehiculo
@@ -304,7 +346,7 @@ export class Mundo {
     const v = this.viaje, c = v.c, C = this.camV, T = this.t, k = v.t / v.c.dur; C.aspect = asp; const lejos = asp < .9 ? 1.5 : 1
     this.g.uTonoForz.value = tono; this.g.uCielo.value = tono ? .30 : .03; this.g.uFin.value = tipo === 'abordo' ? clamp((k - .72) / .28, 0, 1) ** 2.2 : 0
     if (tipo === 'abordo') { const y = v.nombre === 'pie' ? Math.abs(Math.sin(T * 5.7)) * .05 : v.nombre === 'nadar' ? Math.sin(T * 1.4) * .16 : (this.coches[v.nombre]?.position.y || 0); C.fov = 66; C.position.set(c.abordo[0] + Math.sin(T * (v.nombre === 'nadar' ? 1.4 : .8)) * (v.nombre === 'nadar' ? .18 : .03), c.abordo[1] + y * 1.4, c.abordo[2]); this.#orientar(C, this.yaw, this.pitch - .10) }
-    else if (tipo === 'lado') { C.fov = 42; C.position.set(c.d * 1.12 * lejos, 1.25, c.cz + 1.3 - k * 3); C.lookAt(0, 1.05, c.cz) }
+    else if (tipo === 'lado') { C.fov = 46 - 8 * k; C.position.set(c.d * (1.3 - .35 * k) * lejos, 1.15 + .5 * k + Math.sin(T * 2.2) * .012, c.cz + 3.2 - k * 9); C.lookAt(0, 1.05, c.cz - k) }
     else { C.fov = 40; C.position.set(-2.7 * lejos + k * 1.5, .95, c.cz - c.d * 1.15 * lejos); C.lookAt(0, 1.05, c.cz) }
     for (const [n, m] of this.matsCoche) m.uniforms.uEncendido.value = tipo === 'abordo' || !/blanco|lona|gris/.test(n) ? 0 : n === 'gris' ? .25 : .62
     C.updateProjectionMatrix(); return C
@@ -317,12 +359,13 @@ export class Mundo {
     if (this.mYaw !== null) { this.yaw = suave(this.yaw, this.mYaw, 3.2, dt); if (Math.abs(this.yaw - this.mYaw) < .0005) this.mYaw = null } else if (!this.arrastra) { this.yaw += this.vYaw * dt; this.vYaw *= Math.exp(-4 * dt) }
     if (this.mPitch != null) this.pitch = suave(this.pitch, this.mPitch, 3.2, dt)
     this.fov = suave(this.fov, this.mFov, 6, dt); this.paso.lerp(this.mPaso, 1 - Math.exp(-4 * dt)); this.nieve = Math.max(0, this.nieve - dt * 2.4); this.barrido = this.barrido * Math.exp(-7 * dt); this.blanco = Math.max(0, this.blanco - dt * 1.9)
+    this.entrada = Math.max(0, (this.entrada || 0) - dt / 2.4)
     const f = this.ue.uForma; if (this.sitio && !this.viaje) f.value = Math.min(1, f.value + dt * .55)
     this.ue.uVoz.value = suave(this.ue.uVoz.value, this.activo >= 0 ? 1 : 0, 1.6, dt)
     let planos, escena, vert = false
     if (this.viaje) {
       const v = this.viaje; v.t += dt; this.#animarCoche(v, dt); const [n, p] = this.#planosViaje(v); if (n !== v.corte) { if (v.corte >= 0) this.golpe(.3, .7); v.corte = n } planos = p; escena = this.camino; this.estela = this.fx < .5 ? 0 : .5
-      if (v.t >= v.c.dur) { this.viaje = null; g.uTonoForz.value = -1; g.uFin.value = 0; this.blanco = this.fx < .5 || v.nombre === 'nadar' ? .3 : 1.6; this.golpe(.5, .8); this.yaw = 0; v.fin(); if (this.viaje === null) { planos = [['lugar', -1]]; escena = this.lugar } }
+      if (v.t >= v.c.dur) { this.viaje = null; g.uTonoForz.value = -1; g.uFin.value = 0; this.golpe(.25, .2); this.yaw = 0; v.fin(); if (this.viaje === null) { planos = [['lugar', -1]]; escena = this.lugar } }
     } else if (this.portada) { planos = [['portada', 1], ['lugar', 0]]; escena = this.lugar; this.estela = 0 } else { planos = [['lugar', -1]]; escena = this.lugar; this.estela = this.barrido > .15 ? .5 : 0 }
     if (escena === this.lugar) this.#moverTelefonos(dt)
     const r = this.r, W = this.W, H = this.H; vert = W < H && planos.length > 1; this.corte.value.set(planos.length > 1 && !vert ? 1 : 0, vert ? 1 : 0)
@@ -335,7 +378,7 @@ export class Mundo {
         const n = planos.length, w = vert || n < 2 ? W : W / 2, h = vert ? H / 2 : H; const x = n < 2 || vert ? 0 : i * w, y = vert ? (1 - i) * h : 0
         this.rA.viewport.set(x, y, w, h); this.rA.scissor.set(x, y, w, h); this.rA.scissorTest = n > 1; r.setRenderTarget(this.rA)
         let C; if (tipo === 'lugar' || tipo === 'portada') {
-          C = this.cam; C.aspect = w / h; g.uTonoForz.value = -1; const p = tipo === 'portada'; C.fov = w < h ? Math.min(this.fov + 12, 92) : this.fov; C.position.copy(this.paso); C.position.y += Math.sin(this.t * .6) * .012
+          C = this.cam; C.aspect = w / h; g.uTonoForz.value = -1; const p = tipo === 'portada'; C.fov = (w < h ? Math.min(this.fov + 12, 92) : this.fov) + 26 * (this.entrada || 0) ** 2; C.position.copy(this.paso); C.position.y += Math.sin(this.t * .6) * .012
           this.#orientar(C, this.yaw + (p ? -.42 : this.portada ? .42 : 0), this.pitch); C.updateProjectionMatrix(); C.updateMatrixWorld()
           const tb = this.ue.uTonoBase.value, nn = this.ue.uN.value; if (this.portada) { this.ue.uTonoBase.value = p ? 1 : 0; this.ue.uN.value = 1 } r.render(escena, C); this.ue.uTonoBase.value = tb; this.ue.uN.value = nn
         } else { C = this.#camaraViaje(tipo, tono, w / h); r.render(escena, C) }
@@ -345,7 +388,9 @@ export class Mundo {
     const e = this.mEst.uniforms; e.uA.value = this.rA.texture; e.uB.value = this.rC.texture; e.uK.value = this.estela; this.#pasar(this.mEst, this.rB)
     const b = this.mBor.uniforms, bo = (a, x, y, d, um = 0) => { b.uA.value = a.texture; b.uD.value.set(x, y); b.uUmbral.value = um; this.#pasar(this.mBor, d) }
     bo(this.rB, 5 / W, 0, this.h1, .66); bo(this.h1, 0, 5 / H, this.h2); bo(this.h2, 18 / W, 0, this.h3); bo(this.h3, 0, 14 / H, this.h4)
-    const c = this.mCin.uniforms; c.uA.value = this.rB.texture; c.uH1.value = this.h2.texture; c.uH2.value = this.h4.texture; c.uAgua.value = this.agua = suave(this.agua || 0, this.viaje?.nombre === 'nadar' ? 1 : 0, 2.5, dt); c.uNieve.value = clamp(this.nieve, 0, 1); c.uBlanco.value = this.blanco; c.uBarrido.value = this.barrido * .5; this.#pasar(this.mCin, null)
+    const c = this.mCin.uniforms; c.uA.value = this.rB.texture; c.uH1.value = this.h2.texture; c.uH2.value = this.h4.texture; c.uAgua.value = this.agua = suave(this.agua || 0, this.viaje?.nombre === 'nadar' ? 1 : 0, 2.5, dt); c.uNieve.value = clamp(this.nieve, 0, 1); c.uBlanco.value = this.blanco; c.uBarrido.value = this.barrido * .5
+    const tubo = this.crt && this.salida === 'pantalla'; c.uVin.value = tubo ? 0 : 1; this.#pasar(this.mCin, tubo ? this.rD : null)
+    if (tubo) { const k = this.mCrt.uniforms; k.uA.value = this.rD.texture; k.uH.value = this.h2.texture; this.#pasar(this.mCrt, null) }
     ;[this.rB, this.rC] = [this.rC, this.rB]
   }
   #moverTelefonos(dt) {

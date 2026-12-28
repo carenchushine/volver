@@ -24,6 +24,8 @@ for (const r of libro.recuerdos) if (!r.region && REGION_EJEMPLO[r.id]) r.region
 let cola = Promise.resolve()
 const guardar = () => (cola = cola.catch(() => {}).then(async () => { const t = LIBRO + '.tmp'; await fsp.writeFile(t, JSON.stringify(libro, null, 1), { mode: 0o600 }); await fsp.rename(t, LIBRO) }))
 if (!fs.existsSync(LIBRO)) await guardar()
+// Videos que quedaron sin recuerdo (una importación cortada) se limpian al abrir
+for (const f of fs.existsSync(MEDIOS) ? fs.readdirSync(MEDIOS) : []) if (f.startsWith('v-') && !libro.recuerdos.some(r => r.video === '/medios/' + f) && Date.now() - fs.statSync(path.join(MEDIOS, f)).mtimeMs > 36e5) fs.rmSync(path.join(MEDIOS, f))
 
 const oyentes = new Set()
 const avisar = (tipo, d) => { for (const r of oyentes) r.write(`event: ${tipo}\ndata: ${JSON.stringify(d)}\n\n`) }
@@ -70,7 +72,24 @@ async function relato(d) {
   return { id: crypto.randomBytes(5).toString('hex'), persona, texto, ...(d.audio ? { audio: await medio(d.audio, 'voz') } : {}) }
 }
 const FECHA = /^(1[89]|20)\d\d(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/
-const borrarMedios = async m => { for (const u of [m.foto, ...m.relatos.map(r => r.audio)]) if (u?.startsWith('/medios/')) await fsp.rm(path.join(MEDIOS, path.basename(u)), { force: true }) }
+// Videos: llegan aparte, directo al disco (pueden pesar mucho)
+const TIPOS_VIDEO = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }, VIDEO = /^\/medios\/v-[a-f0-9]{24}\.(mp4|mov|webm)$/, MAX_VIDEO = 600e6
+async function subirVideo(q) {
+  const ext = TIPOS_VIDEO[String(q.headers['content-type']).split(';')[0]]; if (!ext) mal('Ese formato de video no se admite. Sirven MP4, MOV y WEBM.')
+  if (+q.headers['content-length'] > MAX_VIDEO) throw Object.assign(new Error('El video pesa más de 600 MB.'), { n: 413 })
+  const nombre = 'v-' + crypto.randomBytes(12).toString('hex') + '.' + ext, f = path.join(MEDIOS, nombre), h = await fsp.open(f, 'w', 0o600); let n = 0
+  try { for await (const x of q) { n += x.length; if (n > MAX_VIDEO) throw Object.assign(new Error('El video pesa más de 600 MB.'), { n: 413 }); await h.write(x) } } catch (e) { await h.close(); await fsp.rm(f, { force: true }); throw e }
+  await h.close(); if (!n) { await fsp.rm(f, { force: true }); mal('El video llegó vacío.') }
+  return '/medios/' + nombre
+}
+// Lo que organiza un recuerdo: cuándo, dónde y en qué ocasión
+function etiquetas(d) {
+  const lugar = txt(d.lugar, 80, 'Falta el lugar.'), fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('La fecha necesita al menos un año, por ejemplo 1987.')
+  if (!REGIONES[d.region]) mal('Elige una región de la lista.'); if (d.provincia && !PROVINCIAS[d.provincia]) mal('Elige una provincia de la lista.')
+  const evento = txt(d.evento, 60)
+  return { lugar, fecha, region: d.region, ...(d.provincia ? { provincia: d.provincia, coordenadas: PROVINCIAS[d.provincia].coord } : {}), ...(evento ? { evento } : {}) }
+}
+const borrarMedios = async m => { for (const u of [m.foto, m.video, ...m.relatos.map(r => r.audio)]) if (u?.startsWith('/medios/')) await fsp.rm(path.join(MEDIOS, path.basename(u)), { force: true }) }
 
 async function atender(q, r, local) {
   try {
@@ -86,10 +105,14 @@ async function atender(q, r, local) {
     const p = decodeURIComponent(u.pathname)
     if (p === '/api/recuerdos' && q.method === 'GET') return json(r, 200, { recuerdos: libro.recuerdos, local })
     if (p === '/api/vivo') { r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' }); r.write('retry: 2000\n\n'); r.local = local; oyentes.add(r); q.on('close', () => oyentes.delete(r)); return }
+    if (p === '/api/videos' && q.method === 'POST') return json(r, 201, { url: await subirVideo(q) })
     if (p === '/api/recuerdos' && q.method === 'POST') {
-      const d = await cuerpo(q); const lugar = txt(d.lugar, 80, 'Falta el lugar.'), fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('La fecha necesita al menos un año, por ejemplo 1987.'); if (!REGIONES[d.region]) mal('Elige una región de la lista.'); if (d.provincia && !PROVINCIAS[d.provincia]) mal('Elige una provincia de la lista.')
-      const rel = await relato(d), foto = await medio(d.foto, 'foto')
-      const m = { id: crypto.randomBytes(6).toString('hex'), lugar, region: d.region, ...(d.provincia ? { provincia: d.provincia, coordenadas: PROVINCIAS[d.provincia].coord } : {}), fecha, foto, vehiculo: ['pie', 'nadar', 'bici', 'tren', 'colectivo', 'carreta', 'sulky', 'kombi', 'gol'].includes(d.vehiculo) ? d.vehiculo : 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: [rel] }
+      const d = await cuerpo(q), e = etiquetas(d)
+      if (d.video && (!VIDEO.test(d.video) || !fs.existsSync(path.join(MEDIOS, path.basename(d.video))) || libro.recuerdos.some(x => x.video === d.video))) mal('El video no llegó bien. Vuelve a subirlo.')
+      // Al importar se puede sumar sin historia todavía; alguien la contará después
+      const rel = d.importado && !d.texto && !d.audio ? null : await relato(d), foto = await medio(d.foto, 'foto')
+      const suma = txt(d.persona, 60), origen = txt(d.origen, 200)
+      const m = { id: crypto.randomBytes(6).toString('hex'), ...e, foto, ...(d.video ? { video: d.video } : {}), ...(suma ? { suma } : {}), ...(origen ? { origen } : {}), vehiculo: 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: rel ? [rel] : [] }
       libro.recuerdos.push(m); await guardar(); avisar('nuevo', m); return json(r, 201, m)
     }
     let k
@@ -97,6 +120,11 @@ async function atender(q, r, local) {
       const m = libro.recuerdos.find(x => x.id === k[1]); if (!m) return json(r, 404, { error: 'Esa foto ya no está.' })
       if (m.relatos.length >= 9) mal('Esta foto ya tiene nueve voces.')
       const rel = await relato(await cuerpo(q)); m.relatos.push(rel); await guardar(); avisar('voz', { id: m.id, recuerdo: m, relato: rel.id }); return json(r, 201, m)
+    }
+    if ((k = /^\/api\/recuerdos\/([\w-]+)$/.exec(p)) && q.method === 'PATCH') {
+      if (!local) return json(r, 403, { error: 'Solo se puede corregir desde la computadora que abrió la sala.' })
+      const m = libro.recuerdos.find(x => x.id === k[1]); if (!m) return json(r, 404, { error: 'Esa foto ya no está.' })
+      const e = etiquetas(await cuerpo(q)); delete m.evento; delete m.provincia; delete m.coordenadas; Object.assign(m, e); await guardar(); avisar('todo', {}); return json(r, 200, m)
     }
     if ((k = /^\/api\/recuerdos\/([\w-]+)$/.exec(p)) && q.method === 'DELETE') {
       if (!local) return json(r, 403, { error: 'Solo se puede quitar desde la computadora que abrió la sala.' })
@@ -115,7 +143,7 @@ async function atender(q, r, local) {
     const base = p.startsWith('/medios/') ? DATOS : PUB; const f = path.normalize(path.join(base, p === '/' ? 'index.html' : p))
     if (!f.startsWith((p.startsWith('/medios/') ? MEDIOS : PUB) + path.sep)) return json(r, 404, { error: 'No está.' })
     const st = await fsp.stat(f).catch(() => null); if (!st?.isFile()) return json(r, 404, { error: 'No está.' })
-    const h = { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream', 'Cache-Control': p.startsWith('/medios/') ? 'private, max-age=86400' : 'no-cache', 'Accept-Ranges': 'bytes' }
+    const h = { 'Content-Type': path.basename(f).startsWith('v-') ? (f.endsWith('.webm') ? 'video/webm' : 'video/mp4') : TIPOS[path.extname(f)] || 'application/octet-stream', 'Cache-Control': p.startsWith('/medios/') ? 'private, max-age=86400' : 'no-cache', 'Accept-Ranges': 'bytes' }
     const g = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range || '')
     if (g && +g[1] < st.size) { const a = +g[1], b = Math.min(g[2] ? +g[2] : st.size - 1, st.size - 1); r.writeHead(206, { ...h, 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'Content-Length': b - a + 1 }); return fs.createReadStream(f, { start: a, end: b }).pipe(r) }
     r.writeHead(200, { ...h, 'Content-Length': st.size }); q.method === 'HEAD' ? r.end() : fs.createReadStream(f).pipe(r)

@@ -10,3 +10,8 @@ Las fotos, las historias y las voces se guardan en la carpeta «datos», al lado
 Las cinco escenas que vienen puestas son ejemplos hechos por computadora. Se quitan en «Viajar» > «Quitar los ejemplos».
 
 Teclado: flechas para girar, W A S D para dar un paso, Escape para colgar.
+
+FOTOS Y VIDEOS DE UNA CARPETA
+Pulsa Importar, elige la carpeta (o varios archivos), revisa las fechas y pon
+lugar, región y evento. Los videos se ven dentro de su sala.
+En Álbum puedes ordenar por sala, año, región o evento, y corregir con Etiquetar.

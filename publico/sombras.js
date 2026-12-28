@@ -21,15 +21,17 @@ void main(){ vUv=uv; vec3 d=position; float h=texture2D(uHondo,uv).r;
 export const laminaV = /* glsl */`
 varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
 export const laminaF = /* glsl */`
-uniform sampler2D uImg; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uI,uAsp; varying vec2 vUv; ${comun}
+uniform sampler2D uImg; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uI,uAsp,uColor; varying vec2 vUv; ${comun}
 void main(){
-  vec2 b=vec2(.018/uAsp,.018); vec2 q=(vUv-b)/(1.-2.*b); float dentro=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);
+  vec2 b=vec2(.014/uAsp,.014); float fila=floor(vUv.y*240.); float banda=smoothstep(.05,0.,abs(vUv.y-fract(uT*.07)*1.3+.15));
+  vec2 q=(vUv-b)/(1.-2.*b); q.x+=(hash(vec2(fila,floor(uT*9.)))-.5)*(.0016+.008*banda)/uAsp;   /* tracking */ float dentro=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);
   float tn=uN<1.5?uTonoBase:mod(uI+uTonoBase,2.);
   vec3 f=texture2D(uImg,clamp(q,0.,1.)).rgb; float l=clamp((brillo(f)-.5)*1.08+.5,0.,1.)*.82;
   float mia=(uVozI<-.5)?0.:(1.-step(.5,abs(uI-uVozI)))*uVoz;
-  vec3 col=mix(tono(l,tn),f*.96,mia*.95);
+  vec3 col=mix(tono(l,tn),f*.96,max(mia*.95,uColor*.9));
   col*=1.-.28*(uVozI<-.5?0.:uVoz*(1.-mia/max(uVoz,.001)));
-  col=mix(vec3(.80,.77,.70),col,dentro);
+  col*=1.-.07*step(.5,fract(vUv.y*220.));
+  col=mix(vec3(.17,.14,.18)+.22*hash(vec2(fila,floor(uT*9.)+7.))*(.4+banda),col,dentro);
   float llega=step(uForma*1.3,hash(floor(vUv*vec2(160.*uAsp,160.)))*.5+ruido(vUv*vec2(9.,5.))*.5+.02);
   col=mix(col,vec3(hash(vUv*700.+uT)*.5),llega*(1.-step(.999,uForma)));
   gl_FragColor=vec4(col,mix(tn,tn*.5,mia)); }`
@@ -117,6 +119,18 @@ export const borronF = /* glsl */`
 uniform sampler2D uA; uniform vec2 uD; uniform float uUmbral; uniform vec2 uCorte; varying vec2 vUv;
 vec4 m(vec2 u){ if(uCorte.x>.5) u.x=vUv.x<.5?min(u.x,.496):max(u.x,.504); if(uCorte.y>.5) u.y=vUv.y<.5?min(u.y,.496):max(u.y,.504); vec4 c=texture2D(uA,u); if(uUmbral>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); c.rgb=vec3(smoothstep(uUmbral,1.,l)); c.a*=c.r; } return c; }
 void main(){ vec4 s=m(vUv)*.2; for(int i=1;i<=5;i++){ float f=float(i); float w=.2*exp(-f*f*.09); s+=(m(vUv+uD*f)+m(vUv-uD*f))*w*.72; } gl_FragColor=s*.62; }`
+// Televisor de tubo, último paso: curvatura, líneas, color corrido, borde oscuro y brillo suave (en ese orden)
+export const crtF = /* glsl */`
+uniform sampler2D uA,uH; uniform vec2 uCurva; uniform float uT; varying vec2 vUv;
+void main(){
+  vec2 c=vUv*2.-1.; c*=1.+uCurva*(c.yx*c.yx); vec2 u=c*.5+.5;                      // 1. barril
+  if(u.x<0.||u.x>1.||u.y<0.||u.y>1.){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
+  float linea=1.-.2*(.5+.5*cos(gl_FragCoord.y*2.0944));                             // 2. líneas (cada 3 píxeles)
+  vec2 d=(u-.5)*.0032;                                                              // 3. color corrido
+  vec3 col=vec3(texture2D(uA,u+d).r,texture2D(uA,u).g,texture2D(uA,u-d).b)*linea;
+  col*=mix(1.,pow(clamp(16.*u.x*u.y*(1.-u.x)*(1.-u.y),0.,1.),.22),.75);             // 4. viñeta
+  col+=texture2D(uH,u).r*vec3(.10,.09,.09);                                         // 5. brillo
+  gl_FragColor=vec4(col*1.07+.006*sin(uT*37.),1.); }`
 export const cintaF = /* glsl */`
 uniform sampler2D uA,uH1,uH2; uniform float uT,uNieve,uBlanco,uBarrido,uFx,uVin; uniform vec2 uRes,uCorte; uniform vec3 uReg; uniform float uRegK; uniform vec4 uClima; uniform vec2 uCl2; uniform float uAgua; varying vec2 vUv; ${comun}
 vec3 lee(vec2 u){ if(uCorte.x>.5) u.x=vUv.x<.5?min(u.x,.499):max(u.x,.501); return texture2D(uA,u).rgb; }
