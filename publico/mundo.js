@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from './lib/GLTFLoader.js'
 import * as S from './sombras.js'
 import { REGIONES } from './regiones.mjs'
+import { pintarPaisaje, AIRE } from './paisaje.js'
 import { mergeGeometries } from './lib/utils/BufferGeometryUtils.js'
 // Texturas de madera, corteza y tablas hechas con canvas: vetas, juntas y sombra suave arriba-abajo. Sin archivos.
 const TEX = {}, MADERAS = { poste: ['#4a3424', 'vetas'], mesa: ['#5b3f26', 'tablas'], banco: ['#6e4e2e', 'tablas'], caja: ['#8a6a45', 'tablas'], tronco: ['#3d3026', 'corteza'] }
@@ -175,7 +176,7 @@ export class Mundo {
     const hd = document.createElement('canvas'); hd.width = 48; hd.height = 24; const hx = hd.getContext('2d'); hx.filter = 'none'; hx.drawImage(c, 0, 0, 48, 24); const th = new THREE.CanvasTexture(hd); th.wrapS = THREE.RepeatWrapping; th.generateMipmaps = false; th.minFilter = THREE.LinearFilter
     for (const k of ['uFoto', 'uMasc', 'uHondo']) this.ue[k].value.dispose()
     this.ue.uFoto.value = tx; this.ue.uMasc.value = tm; this.ue.uHondo.value = th; this.ue.uN.value = n; this.ue.uTonoBase.value = sitio.tono || 0; this.ue.uForma.value = 0; this.ue.uVoz.value = 0; this.ue.uVozI.value = -1; this.activo = -1
-    this.sitio = sitio; this.ims = ims; this.cerca = false; this.mFov = 74; this.#ponerLaminas(); this.#ponerTelefonos(n); this.giro = null; this.yaw = this.centro(indice); this.pitch = 0; this.vYaw = 0; this.mPaso.set(0, 0, 0)
+    this.sitio = sitio; this.ims = ims; this.cerca = false; this.mFov = 74; this.#ponerEntorno(); this.#ponerLaminas(); this.#ponerTelefonos(n); this.giro = null; this.yaw = this.centro(indice); this.pitch = 0; this.vYaw = 0; this.mPaso.set(0, 0, 0)
   }
   // Pinta cielo, suelo y siluetas de la región en la textura de la foto. Quedan detrás de las fotos: solo se ven donde no hay foto.
   #paisaje(x, W, H, region) {
@@ -201,7 +202,29 @@ export class Mundo {
   // Aplica la región: tinte suave de toda la escena. Sin región, la escena queda como estaba.
   ambientar(region) {
     const r = REGIONES[region], u = this.mCin.uniforms
-    u.uReg.value.set(...(r ? r.tinte : [1, 1, 1])); u.uRegK.value = r ? Math.min(.6, r.fuerza * 2) : 0
+    u.uReg.value.set(...(r ? r.tinte : [1, 1, 1])); u.uRegK.value = r ? r.fuerza * .6 : 0
+  }
+  // La regla del color: rojo si alguien ya contó este recuerdo; gris si sigue en silencio
+  #voz(i) { return this.sitio?.recuerdos[i]?.relatos.length ? 1 : 0 }
+  // El lugar que rodea la foto: panorama de la región y algo que flota en el aire. Las fotos 360 son su propio entorno.
+  #ponerEntorno() {
+    const es360 = this.sitio.recuerdos.some(r => r.es360), region = this.sitio.recuerdos.find(r => r.region)?.region || 'hogar'
+    if (!this.entorno) {
+      const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, uniforms: { uImg: { value: null }, uF: this.ue.uForma, uVoz: this.ue.uVoz, uT: this.g.uT, uRojo: { value: 0 } },
+        vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: 'uniform sampler2D uImg; uniform float uF,uVoz,uT; uniform float uRojo; varying vec3 p; ' + S.comun + ' void main(){ vec3 d=normalize(p); vec2 u=vec2(atan(d.x,-d.z)/6.2831853+.5, .5+asin(clamp(d.y,-1.,1.))/3.1415927); vec3 c=texture2D(uImg,u).rgb; float l=clamp((brillo(c)-.46)*1.45+.44,0.,1.); float tn=uRojo; vec3 o=tono(l,tn); o=mix(o,c,uVoz*.85); o*=.93+.02*sin(uT*7.3)+.015*sin(uT*2.1); o*=(.25+.75*uF)*(1.-.25*uVoz); gl_FragColor=vec4(o,tn*(1.-uVoz)); }' })
+      this.entorno = new THREE.Mesh(new THREE.SphereGeometry(8, 96, 64), mat); this.entorno.renderOrder = -2; this.entorno.frustumCulled = false; this.lugar.add(this.entorno)
+      const N = 420, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = Math.random() * TAU, r = 5.6 + Math.random() * 2; p.set([Math.sin(a) * r, -1.5 + Math.random() * 6, -Math.cos(a) * r], i * 3) }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3))
+      const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 15); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32)
+      this.aire = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: .06, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending })); this.aire.frustumCulled = false; this.lugar.add(this.aire); this.paisajes3 = new Map()
+    }
+    this.entorno.visible = !es360; this.aire.visible = !es360 && !!AIRE[region]; this.esfera.visible = es360
+    if (es360) return
+    let tx = this.paisajes3.get(region)
+    if (!tx) { tx = new THREE.CanvasTexture(pintarPaisaje(region, matchMedia('(pointer:coarse)').matches ? 2048 : 4096)); tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; tx.wrapS = THREE.RepeatWrapping
+      if (this.paisajes3.size > 2) { const [k, v] = this.paisajes3.entries().next().value; v.dispose(); this.paisajes3.delete(k) } this.paisajes3.set(region, tx) }
+    this.entorno.material.uniforms.uImg.value = tx; if (AIRE[region]) this.aire.material.color.set(0xf4f2f6)
   }
   // Ángulo vertical y horizontal de lo que se ve, según la ventana
   #vista() {
@@ -211,21 +234,23 @@ export class Mundo {
   }
   // Cada foto es una copia plana frente a quien mira: entera, sin deformar y tan grande como permita la ventana
   #ponerLaminas() {
-    for (const m of this.laminas) { this.lugar.remove(m); m.geometry.dispose(); m.material.uniforms.uImg.value.dispose(); m.material.dispose() }
+    for (const m of this.laminas) { this.lugar.remove(m); for (const h of m.children) { h.geometry.dispose(); h.material.dispose() } m.geometry.dispose(); m.material.uniforms.uImg.value.dispose(); m.material.dispose() }
     this.laminas = []; if (!this.sitio) return
     const n = this.ims.length, D = 5, { asp, t } = this.#vista()
-    // los controles se apartan solos, así que la foto usa casi toda la pantalla (un pequeño margen por la curvatura)
-    const alto = 2 * D * t * .95, ancho = 2 * D * t * asp * .96, hueco = n > 1 ? 2 * D * Math.tan(Math.min(Math.PI / n, 1.2)) * .97 : Infinity
+    // casi toda la vista, con un margen para que respire el lugar
+    const alto = 2 * D * t * .86, ancho = 2 * D * t * asp * .86, hueco = n > 1 ? 2 * D * Math.tan(Math.min(Math.PI / n, 1.2)) * .97 : Infinity
     this.ims.forEach((im, i) => {
       if (!im || this.sitio.recuerdos[i].es360 && Math.abs(im.width / im.height - 2) < .08) return
       const a = im.width / im.height
-      // si la foto casi coincide con la pantalla, la llena entera (recorta menos de un 10 %)
-      const llena = n === 1 && Math.abs(a / asp - 1) < .09, w = llena ? 2 * D * t * Math.max(asp, a) : Math.min(ancho, hueco, alto * a), h = w / a
+      const w = Math.min(ancho, hueco, alto * a), h = w / a
       const tx = new THREE.CanvasTexture(im); tx.anisotropy = 8
-      const u = this.ue, mat = new THREE.ShaderMaterial({ vertexShader: S.laminaV, fragmentShader: S.laminaF, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, uniforms: { uImg: { value: tx }, uColor: { value: 0 }, uI: { value: i }, uAsp: { value: a }, uT: this.g.uT, uForma: u.uForma, uN: u.uN, uTonoBase: u.uTonoBase, uVoz: u.uVoz, uVozI: u.uVozI } })
+      const u = this.ue, mat = new THREE.ShaderMaterial({ vertexShader: S.laminaV, fragmentShader: S.laminaF, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, uniforms: { uImg: { value: tx }, uColor: { value: 0 }, uRojo: { value: this.#voz(i) }, uI: { value: i }, uAsp: { value: a }, uT: this.g.uT, uForma: u.uForma, uN: u.uN, uTonoBase: u.uTonoBase, uVoz: u.uVoz, uVozI: u.uVozI } })
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), c = this.centro(i)
       m.position.set(Math.sin(c) * D, 0, -Math.cos(c) * D); m.rotation.y = -c; m.renderOrder = -1; m.frustumCulled = false
       m.userData = { i, foto: tx }; this.lugar.add(m); this.laminas.push(m)
+      // sombra detrás de la copia, para que tenga peso
+      const sombra = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.22, h * 1.25), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.AlwaysDepth, uniforms: { uF: this.ue.uForma }, vertexShader: S.laminaV, fragmentShader: 'uniform float uF; varying vec2 vUv; void main(){ vec2 p=(vUv-.5)*vec2(1.22,1.25); if(max(abs(p.x),abs(p.y-.025))<.499) discard; float d=length(max(abs(p)-.49,0.)); gl_FragColor=vec4(0.,0.,0.,.65*uF*(1.-smoothstep(0.,.11,d))); }' }))
+      sombra.position.set(0, -h * .025, -.04); sombra.renderOrder = -1.5; sombra.frustumCulled = false; m.add(sombra)
     })
     if (this.vid) this.video(this.vid.i, this.vid.el)
     this.motas.visible = !this.laminas.length  // el polvo no cae sobre las caras
@@ -261,7 +286,8 @@ export class Mundo {
     }
   }
   paisaje(region) { const tipo = REGIONES[region]?.paisaje.siluetas; for (const [k, o] of Object.entries(this.paisajes)) o.visible = k === tipo }
-  entrar() { this.entrada = this.fx < .5 ? 0 : 1 }
+  entrar() { this.entrada = this.fx < .5 ? 0 : 1; this.egreso = null }
+  salir() { return new Promise(fin => { if (this.fx < .5) return fin(); this.egreso = { t: 0, fin } ; setTimeout(fin, 1600) }) }
   // Un video ocupa el lugar de su foto dentro de la sala (null lo quita)
   video(i, el) {
     for (const m of this.laminas) { const u = m.material.uniforms; if (u.uImg.value !== m.userData.foto) { u.uImg.value.dispose(); u.uImg.value = m.userData.foto; u.uColor.value = 0 } }
@@ -273,7 +299,7 @@ export class Mundo {
     for (const t of this.telefonos) { this.lugar.remove(t.o, t.tubo, t.cable, t.apoyo); t.cable.geometry.dispose() }
     const tipo = REGIONES[this.sitio.recuerdos.find(r => r.region)?.region]?.apoyo || 'poste'
     this.telefonos = this.sitio.recuerdos.map((r, i) => {
-      const o = this.mod.telefono.clone(true), a = this.centro(i) + this.#desvio(n), d = 2.25, tono = n < 2 ? this.ue.uTonoBase.value : (i + this.ue.uTonoBase.value) % 2, mats = {}
+      const o = this.mod.telefono.clone(true), a = this.centro(i) + this.#desvio(n), d = 2.25, tono = this.#voz(i), mats = {}
       o.traverse(x => { if (x.isMesh) { const k = x.material.userData.n || x.material.name || 'negro'; x.material = mats[k] ||= Object.assign(this.figura(k, tono), { userData: { n: k } }) } })
       o.scale.setScalar(2.1); o.position.set(Math.sin(a) * d, -1.06, -Math.cos(a) * d); o.lookAt(0, -1.06, 0); o.rotateY(Math.PI)
       if (tipo === 'poste') o.add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .012, .3, 10).translate(0, -.15, 0), mats.gris)); const plato = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .008, 40).translate(0, -.005, 0), mats.blanco); o.add(plato)
@@ -344,7 +370,7 @@ export class Mundo {
   }
   #camaraViaje(tipo, tono, asp) {
     const v = this.viaje, c = v.c, C = this.camV, T = this.t, k = v.t / v.c.dur; C.aspect = asp; const lejos = asp < .9 ? 1.5 : 1
-    this.g.uTonoForz.value = tono; this.g.uCielo.value = tono ? .30 : .03; this.g.uFin.value = tipo === 'abordo' ? clamp((k - .72) / .28, 0, 1) ** 2.2 : 0
+    const rojo = this.tonoViaje ?? tono; this.g.uTonoForz.value = rojo; this.g.uCielo.value = rojo ? .30 : .03; this.g.uFin.value = tipo === 'abordo' ? clamp((k - .72) / .28, 0, 1) ** 2.2 : 0
     if (tipo === 'abordo') { const y = v.nombre === 'pie' ? Math.abs(Math.sin(T * 5.7)) * .05 : v.nombre === 'nadar' ? Math.sin(T * 1.4) * .16 : (this.coches[v.nombre]?.position.y || 0); C.fov = 66; C.position.set(c.abordo[0] + Math.sin(T * (v.nombre === 'nadar' ? 1.4 : .8)) * (v.nombre === 'nadar' ? .18 : .03), c.abordo[1] + y * 1.4, c.abordo[2]); this.#orientar(C, this.yaw, this.pitch - .10) }
     else if (tipo === 'lado') { C.fov = 46 - 8 * k; C.position.set(c.d * (1.3 - .35 * k) * lejos, 1.15 + .5 * k + Math.sin(T * 2.2) * .012, c.cz + 3.2 - k * 9); C.lookAt(0, 1.05, c.cz - k) }
     else { C.fov = 40; C.position.set(-2.7 * lejos + k * 1.5, .95, c.cz - c.d * 1.15 * lejos); C.lookAt(0, 1.05, c.cz) }
@@ -359,7 +385,9 @@ export class Mundo {
     if (this.mYaw !== null) { this.yaw = suave(this.yaw, this.mYaw, 3.2, dt); if (Math.abs(this.yaw - this.mYaw) < .0005) this.mYaw = null } else if (!this.arrastra) { this.yaw += this.vYaw * dt; this.vYaw *= Math.exp(-4 * dt) }
     if (this.mPitch != null) this.pitch = suave(this.pitch, this.mPitch, 3.2, dt)
     this.fov = suave(this.fov, this.mFov, 6, dt); this.paso.lerp(this.mPaso, 1 - Math.exp(-4 * dt)); this.nieve = Math.max(0, this.nieve - dt * 2.4); this.barrido = this.barrido * Math.exp(-7 * dt); this.blanco = Math.max(0, this.blanco - dt * 1.9)
-    this.entrada = Math.max(0, (this.entrada || 0) - dt / 2.4)
+    this.entrada = Math.max(0, (this.entrada || 0) - dt / 3.6)
+    if (this.egreso) { this.egreso.t += dt; if (this.egreso.t > 1.1) this.egreso.fin() }
+    if (this.aire?.visible) { this.aire.rotation.y += dt * .012; this.aire.position.y = Math.sin(this.t * .25) * .18 }
     const f = this.ue.uForma; if (this.sitio && !this.viaje) f.value = Math.min(1, f.value + dt * .55)
     this.ue.uVoz.value = suave(this.ue.uVoz.value, this.activo >= 0 ? 1 : 0, 1.6, dt)
     let planos, escena, vert = false
@@ -378,8 +406,8 @@ export class Mundo {
         const n = planos.length, w = vert || n < 2 ? W : W / 2, h = vert ? H / 2 : H; const x = n < 2 || vert ? 0 : i * w, y = vert ? (1 - i) * h : 0
         this.rA.viewport.set(x, y, w, h); this.rA.scissor.set(x, y, w, h); this.rA.scissorTest = n > 1; r.setRenderTarget(this.rA)
         let C; if (tipo === 'lugar' || tipo === 'portada') {
-          C = this.cam; C.aspect = w / h; g.uTonoForz.value = -1; const p = tipo === 'portada'; C.fov = (w < h ? Math.min(this.fov + 12, 92) : this.fov) + 26 * (this.entrada || 0) ** 2; C.position.copy(this.paso); C.position.y += Math.sin(this.t * .6) * .012
-          this.#orientar(C, this.yaw + (p ? -.42 : this.portada ? .42 : 0), this.pitch); C.updateProjectionMatrix(); C.updateMatrixWorld()
+          C = this.cam; C.aspect = w / h; g.uTonoForz.value = -1; const p = tipo === 'portada'; const ent = this.entrada || 0, ega = this.egreso ? Math.min(1, this.egreso.t / 1.1) : 0, abre = ent * ent * (3 - 2 * ent) + ega * ega; C.fov = Math.min(112, (w < h ? Math.min(this.fov + 12, 92) : this.fov) + 30 * abre); C.position.copy(this.paso); C.position.y += Math.sin(this.t * .6) * .012
+          this.#orientar(C, this.yaw + (p ? -.42 : this.portada ? .42 : 0) + .75 * abre * (p || this.portada ? 0 : 1), this.pitch + .09 * abre); C.updateProjectionMatrix(); C.updateMatrixWorld()
           const tb = this.ue.uTonoBase.value, nn = this.ue.uN.value; if (this.portada) { this.ue.uTonoBase.value = p ? 1 : 0; this.ue.uN.value = 1 } r.render(escena, C); this.ue.uTonoBase.value = tb; this.ue.uN.value = nn
         } else { C = this.#camaraViaje(tipo, tono, w / h); r.render(escena, C) }
       })
@@ -388,7 +416,7 @@ export class Mundo {
     const e = this.mEst.uniforms; e.uA.value = this.rA.texture; e.uB.value = this.rC.texture; e.uK.value = this.estela; this.#pasar(this.mEst, this.rB)
     const b = this.mBor.uniforms, bo = (a, x, y, d, um = 0) => { b.uA.value = a.texture; b.uD.value.set(x, y); b.uUmbral.value = um; this.#pasar(this.mBor, d) }
     bo(this.rB, 5 / W, 0, this.h1, .66); bo(this.h1, 0, 5 / H, this.h2); bo(this.h2, 18 / W, 0, this.h3); bo(this.h3, 0, 14 / H, this.h4)
-    const c = this.mCin.uniforms; c.uA.value = this.rB.texture; c.uH1.value = this.h2.texture; c.uH2.value = this.h4.texture; c.uAgua.value = this.agua = suave(this.agua || 0, this.viaje?.nombre === 'nadar' ? 1 : 0, 2.5, dt); c.uNieve.value = clamp(this.nieve, 0, 1); c.uBlanco.value = this.blanco; c.uBarrido.value = this.barrido * .5
+    const c = this.mCin.uniforms; c.uA.value = this.rB.texture; c.uH1.value = this.h2.texture; c.uH2.value = this.h4.texture; c.uAgua.value = this.agua = suave(this.agua || 0, this.viaje?.nombre === 'nadar' ? 1 : 0, 2.5, dt); if (this.entorno && !this.viaje && !this.portada && this.sitio) { const i = this.frente().i; this.entorno.material.uniforms.uRojo.value = this.#voz(i); for (const m of this.laminas) m.material.uniforms.uRojo.value = this.#voz(m.userData.i) } c.uNieve.value = clamp(this.nieve, 0, 1); c.uBlanco.value = this.blanco; c.uBarrido.value = this.barrido * .5
     const tubo = this.crt && this.salida === 'pantalla'; c.uVin.value = tubo ? 0 : 1; this.#pasar(this.mCin, tubo ? this.rD : null)
     if (tubo) { const k = this.mCrt.uniforms; k.uA.value = this.rD.texture; k.uH.value = this.h2.texture; this.#pasar(this.mCrt, null) }
     ;[this.rB, this.rC] = [this.rC, this.rB]

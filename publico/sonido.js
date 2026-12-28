@@ -3,7 +3,7 @@ let c, maestro, viaje, activo = true, A, ambLugar = null, amb = null, ambAct = f
 const filtro = (t, f, q = .7) => { const n = c.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; return n }
 const cadena = (...n) => { n.reduce((a, b) => (a.connect(b), b)); return n[0] }
 const gan = v => { const g = c.createGain(); g.gain.value = v; return g }
-export function encender() { if (c) { c.resume(); return } c = new (window.AudioContext || webkitAudioContext)(); maestro = gan(activo ? 1 : 0); maestro.connect(c.destination); A = gan(0); A.connect(maestro); aplicarA(); ambiente(ambLugar); climaSonido(climaEst) }
+export function encender() { if (c) { c.resume(); return } c = new (window.AudioContext || webkitAudioContext)(); maestro = gan(activo ? 1 : 0); maestro.connect(c.destination); A = gan(0); A.connect(maestro); hacerEco(); aplicarA(); nave(naveNivel); ambiente(ambLugar); climaSonido(climaEst) }
 export const silencio = si => { activo = !si; if (c) maestro.gain.setTargetAtTime(si ? 0 : 1, c.currentTime, .05) }
 function golpe(f, dur, vol, tipo, q, cuando = 0) { if (!c) return; const t = c.currentTime + cuando, o = c.createOscillator(), g = gan(0); o.type = 'triangle'; o.frequency.setValueAtTime(f * .5, t); o.frequency.exponentialRampToValueAtTime(f * .2, t + dur); g.gain.setValueAtTime(vol * .3, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(maestro); o.start(t); o.stop(t + dur + .02) }
 export const clic = () => { golpe(1500, .05, .5); golpe(420, .09, .5, 'bandpass', 2, .06) }
@@ -78,3 +78,39 @@ export function climaSonido(est) {
   cl = { nodos, tim, g }
 }
 export function climaOn(si) { climaSi = si; if (!si && cl) { cortar(cl); cl = null } else if (si) climaSonido(climaEst) }
+
+// ---------- La nave bajo el agua: todo con tonos y un eco, sin ruido de fondo ----------
+let eco = null, naveNivel = null, naveNodo = null
+function hacerEco() { eco = gan(1); const d = c.createDelay(1), lp = filtro('lowpass', 1500), vuelta = gan(.36); d.delayTime.value = .43; eco.connect(maestro); eco.connect(d); d.connect(lp); lp.connect(vuelta); vuelta.connect(d); lp.connect(maestro) }
+// una voz sintética: de f0 a f1, con entrada y salida suaves
+function voz(f0, f1, dur, vol, { tipo = 'sine', cuando = 0, ataque = .02, out = eco } = {}) {
+  if (!c) return; const t = c.currentTime + cuando, o = c.createOscillator(), g = gan(0); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur)
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + ataque); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05)
+}
+export function burbujas(n = 4, out) { for (let i = 0; i < n; i++) { const f = rnd(260, 720); voz(f, f * rnd(1.8, 2.8), rnd(.07, .16), rnd(.015, .045), { cuando: rnd(0, .9), ataque: .012, out: out || eco }) } }
+// brazada: un empuje grave de agua y unas burbujas que se escapan
+export function brazada(fuerza = 1) { voz(rnd(150, 190), 60, .42, .07 * fuerza, { ataque: .12 }); voz(rnd(90, 110), 45, .5, .05 * fuerza, { tipo: 'triangle', ataque: .16 }); if (Math.random() < .7) burbujas(2 + Math.floor(rnd(0, 3))) }
+// puerta: el picaporte, la madera que cruje y la luz que entra
+export function puerta() {
+  voz(620, 210, .09, .14, { tipo: 'triangle', ataque: .004 }); voz(380, 120, .14, .12, { tipo: 'triangle', cuando: .12, ataque: .004 })
+  for (let i = 0; i < 7; i++) voz(rnd(84, 118), rnd(96, 150), .34, .03, { tipo: 'sawtooth', cuando: .5 + i * .17, ataque: .08 })
+  for (const [i, f] of [262, 330, 392, 523, 659].entries()) voz(f, f * 1.004, 3.2, .022, { cuando: 1 + i * .14, ataque: .7 })
+  burbujas(12)
+}
+// cruzar el umbral: sube al entrar, baja al salir
+export function cruzar(sentido = 1) { const [a, b] = sentido > 0 ? [110, 660] : [520, 90]; voz(a, b, 1.3, .06, { ataque: .35 }); voz(a * 1.5, b * 1.5, 1.3, .03, { ataque: .45 }); burbujas(8) }
+export function cambiarNivel(d) { const [a, b] = d > 0 ? [150, 420] : [330, 80]; voz(a, b, 1.1, .05, { ataque: .2 }); burbujas(7) }
+export function cercaPuerta() { voz(784, 784, .9, .016, { ataque: .06 }); voz(1175, 1175, .7, .008, { cuando: .08 }) }
+// Ambiente de la nave según la profundidad (0 fondo, 1 medias, 2 superficie). null lo apaga.
+export function nave(nivel) {
+  naveNivel = nivel; if (!c) return
+  if (naveNodo?.nivel === nivel) return
+  if (naveNodo) cortar(naveNodo); naveNodo = null; if (nivel == null) return
+  const nodos = [], tim = [], g = gan(0), aEco = gan(.6); g.connect(A); g.connect(aEco); aEco.connect(eco); nodos.push({ stop: () => aEco.disconnect() })
+  const fondo = (f, vol, periodo) => { const o = c.createOscillator(), v = gan(vol), l = c.createOscillator(), p = gan(vol * .6); o.frequency.value = f; l.frequency.value = 1 / periodo; l.connect(p); p.connect(v.gain); o.connect(v); v.connect(g); o.start(); l.start(); nodos.push(o, l) }
+  if (nivel === 0) { fondo(55, .05, 9); fondo(82.6, .03, 13); cada(9, 18, () => { const f = rnd(130, 210); voz(f, f * rnd(.55, 1.6), rnd(2, 3.4), .045, { ataque: .8, out: g }) }, tim); cada(5, 10, () => burbujas(3, g), tim) }
+  else if (nivel === 1) { fondo(98, .024, 11); cada(2.5, 6, () => burbujas(2 + Math.floor(rnd(0, 3)), g), tim); cada(8, 15, () => { const f = [294, 330, 392][Math.floor(rnd(0, 3))]; voz(f, f * .99, 2.4, .02, { ataque: .9, out: g }) }, tim) }
+  else { cada(.9, 2.6, () => { const f = rnd(900, 2100); voz(f, f * .82, .28, .018, { ataque: .005, out: g }) }, tim); cada(3, 7, () => { for (const [i, f] of [1047, 1319, 1568].entries()) voz(f, f, 1.2, .009, { cuando: i * .16, out: g }) }, tim); cada(4, 8, () => burbujas(5, g), tim) }
+  g.gain.setTargetAtTime(1, c.currentTime, 1.2)
+  naveNodo = { nivel, nodos, tim, g }
+}

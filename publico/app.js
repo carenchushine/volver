@@ -11,7 +11,7 @@ const Q = new URLSearchParams(location.search), PROY = Q.has('proyeccion'), sali
 const mundo = new Mundo($('#lienzo'), PROY ? { salida, pared: num('pared', 1), paredes: num('paredes', 1), arco: num('arco', 360) } : {})
 const calma = matchMedia('(prefers-reduced-motion:reduce)'); mundo.fx = calma.matches ? .2 : 1
 const canal = new BroadcastChannel('volver'); const esGuia = PROY && num('pared', 1) === 1
-let recuerdos = [], sitios = [], sitio = null, local = false, contando = null, viajando = false, dentro = false, ultimaOrden = -1e9, pendientes = [], sonido = true, ambienteSi = localStorage.getItem('volver-ambiente') === 'sí'
+let recuerdos = [], sitios = [], sitio = null, local = false, contando = null, viajando = false, dentro = false, ultimaOrden = -1e9, pendientes = [], sonido = true, ambienteSi = localStorage.getItem('volver-ambiente') !== 'no'
 // Lugar del ambiente sonoro. Por ahora: ?ambiente=costa para escuchar, o el campo region de la foto (fase 4).
 const AMB_PRUEBA = new URLSearchParams(location.search).get('ambiente'), regionDe = s => s?.recuerdos.find(r => r.region)?.region || null, ambienteDe = s => AMB_PRUEBA || (REGIONES[regionDe(s)]?.sonido ?? null)
 
@@ -25,10 +25,11 @@ const vehiculoDe = r => { const y = anio(r), g = r.region
   if ((g === 'Cuyo' || g === 'Monte y sierras') && y >= 1960 && y < 1975) return 'bici'
   return y < 1925 ? 'carreta' : y < 1945 ? 'tren' : y < 1960 ? 'sulky' : y < 1988 ? 'kombi' : 'gol' }
 const VOY = { pie: 'A pie', nadar: 'Nadando', bici: 'En bicicleta', tren: 'En tren', colectivo: 'En colectivo', carreta: 'En carreta', sulky: 'En sulky', kombi: 'En una Kombi', gol: 'En un Volkswagen de los 90' }
+const SIN_NOMBRE = 'Por nombrar', cuando = r => r.sinFecha ? 'Sin fecha' : String(anio(r))
 function agrupar() {
   const salas = []
   for (const r of [...recuerdos].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.creado - b.creado)) {
-    const ev = r.evento ? clave(r.evento) : '', k = r.es360 ? r.id : ev ? `ev:${ev}:${anio(r)}` : `lu:${clave(r.lugar)}`
+    const ev = r.evento ? clave(r.evento) : '', k = r.es360 || r.lugar === SIN_NOMBRE ? r.id : ev ? `ev:${ev}:${anio(r)}` : `lu:${clave(r.lugar)}`
     let s = salas.findLast(s => s.k === k && (ev || r.es360 || anio(r) - s.desde <= 5))
     if (!s && !ev && !r.es360 && r.fecha.length === 10) s = salas.find(s => !s.k.startsWith('ev:') && s.l.some(x => x.fecha === r.fecha))
     s ? s.l.push(r) : salas.push({ k, desde: anio(r), l: [r] })
@@ -42,16 +43,16 @@ async function traer() { const d = await pedir('/api/recuerdos'); recuerdos = d.
 // ---------- rótulos ----------
 const osd = { estado(t) { $('#osd-estado').firstChild.data = t }, fecha(t) { $('#osd-fecha').textContent = t }, lugar(t) { $('#osd-lugar').textContent = t } }
 let ultimoFrente = null
-function rotular(forzar) { if (!sitio || viajando) return; const r = sitio.recuerdos[mundo.frente().i]; if (!r || (!forzar && r === ultimoFrente)) return; ultimoFrente = r; osd.fecha(verFecha(r.fecha)); osd.lugar(r.lugar); $('#rotulo').textContent = [anio(r), r.evento, r.lugar.replace(/[\s\-–·,]+$/, '')].filter(Boolean).join('  ·  '); pintaRecorrido() }
+function rotular(forzar) { if (!sitio || viajando) return; const r = sitio.recuerdos[mundo.frente().i]; if (!r || (!forzar && r === ultimoFrente)) return; ultimoFrente = r; osd.fecha(r.sinFecha ? '--.--.----' : verFecha(r.fecha)); osd.lugar(r.lugar); $('#rotulo').textContent = [cuando(r) + (r.fechaMuestra ? ' (fecha de muestra)' : ''), r.evento, r.lugar.replace(/[\s\-–·,]+$/, '')].filter(Boolean).join('  ·  '); pintaRecorrido() }
 // Puertas a la foto anterior y a la siguiente, y línea de tiempo por año
 function pintaRecorrido() {
   if (PROY) return
   const todos = [...recuerdos].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.creado - b.creado), aqui = sitio?.recuerdos[mundo.frente().i]?.id, k = todos.findIndex(r => r.id === aqui)
-  $('#linea').replaceChildren(...(todos.length > 1 ? todos.map(r => h('button', { type: 'button', title: r.lugar, ariaLabel: `${anio(r)}, ${r.lugar}`, ariaCurrent: String(r.id === aqui), onclick: () => irA(r.id) }, String(anio(r)))) : []))
+  $('#linea').replaceChildren(...(todos.length > 1 ? todos.map(r => h('button', { type: 'button', title: r.lugar, ariaLabel: `${cuando(r)}, ${r.lugar}`, ariaCurrent: String(r.id === aqui), className: r.relatos.length ? 'con-voz' : '', onclick: () => irA(r.id) }, r.sinFecha ? 's/f' : String(anio(r)))) : []))
   $('#linea [aria-current=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
   for (const [sel, r, flecha] of [['#puerta-ant', todos[k - 1], '◀'], ['#puerta-sig', todos[k + 1], '▶']]) {
-    const p = $(sel); p.hidden = k < 0 || !r; if (p.hidden) continue
-    p.replaceChildren(h('img', { src: r.foto, alt: '' }), h('span', {}, flecha === '◀' ? `◀ ${anio(r)}` : `${anio(r)} ▶`)); p.ariaLabel = `Ir a ${r.lugar}, ${anio(r)}`; p.onclick = () => irA(r.id)
+    const p = $(sel); p.hidden = k < 0 || !r; if (p.hidden) continue; p.classList.toggle('con-voz', !!r.relatos.length)
+    p.replaceChildren(h('img', { src: r.foto, alt: '' }), h('span', {}, flecha === '◀' ? `◀ ${r.sinFecha ? 's/f' : anio(r)}` : `${r.sinFecha ? 's/f' : anio(r)} ▶`)); p.ariaLabel = `Nadar hasta ${r.lugar}, ${cuando(r)}`; p.onclick = () => irNadando(r.id)
   }
 }
 // Clima: se elige por la foto (semilla fija), la región y la provincia. Apagado o en la proyección, no suena ni se ve.
@@ -63,28 +64,45 @@ async function mostrar(s, i = 0) { sitio = s; mundo.golpe(1, .7); await mundo.po
 // ---------- viajar ----------
 const espera = ms => new Promise(r => setTimeout(r, ms))
 // Volver: primero deshace el acercamiento o cuelga; después sale de la sala a la videoteca
-let tCartel, enVideoteca = !PROY, desdeMapa = false, enMapa = false, mapa = null
+let tCartel, enVideoteca = !PROY, desdeMapa = true, enMapa = false, mapa = null
 async function volver() {
   if (viajando || enVideoteca) return; if (mundo.cerca) return mundo.alejar(); if (contando) return colgar()
   salirDeSala()
 }
-function salirDeSala() {
-  if (viajando || enVideoteca || PROY) return
-  colgar(); soltarVideo(); mundo.alejar(); snd.ambiente(null); snd.climaSonido(null); enVideoteca = true; document.body.classList.add('lobby'); indice(); if (desdeMapa) abrirMapa(); else $('#videoteca .entrar')?.focus({ preventScroll: true })
+let saliendo = false
+async function salirDeSala() {
+  if (viajando || enVideoteca || PROY || saliendo) return
+  saliendo = true; colgar(); soltarVideo(); mundo.alejar(); snd.cruzar(-1); document.body.classList.add('saliendo'); await mundo.salir(); saliendo = false; snd.ambiente(null); snd.climaSonido(null); enVideoteca = true; document.body.classList.add('lobby'); indice(); if (desdeMapa) await abrirMapa(); else $('#videoteca .entrar')?.focus({ preventScroll: true }); document.body.classList.remove('saliendo'); mundo.egreso = null
 }
 // Mapa de puertas: la otra forma de elegir sala
-const puertasDeSalas = () => sitios.map(s => { const r = s.recuerdos[0], anios = [...new Set(s.recuerdos.map(anio))]; return { id: r.id, anio: anios.length > 1 ? `${anios[0]}-${String(anios.at(-1)).slice(2)}` : String(anios[0]), titulo: (r.evento || r.lugar).replace(/[\s\-–·,]+$/, ''), fotoUrl: r.foto } })
-async function abrirMapa() {
+const puertasDeSalas = () => [...recuerdos].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.creado - b.creado).map(r => ({ id: r.id, voz: !!r.relatos.length, nivel: r.sinFecha ? 1 : anio(r) < 1970 ? 0 : anio(r) < 2000 ? 1 : 2, anio: r.sinFecha ? 'S/F' : String(anio(r)), titulo: (r.evento || r.lugar).replace(/[\s\-–·,]+$/, ''), fotoUrl: r.foto }))
+// De una sala a otra por las puertas: salir, nadar hasta la elegida, abrirla y entrar
+async function irNadando(id) {
+  if (viajando || saliendo || enMapa || enVideoteca) return; const de = sitio?.recuerdos[mundo.frente().i]?.id, r = recuerdos.find(x => x.id === id); if (!r) return
+  saliendo = true; colgar(); soltarVideo(); mundo.alejar(); document.body.classList.add('saliendo'); await mundo.salir()
+  snd.ambiente(null); snd.climaSonido(null); enVideoteca = true; document.body.classList.add('lobby'); desdeMapa = true; mandar({ tipo: 'ir', id })
+  await abrirMapa(de); document.body.classList.remove('saliendo'); mundo.egreso = null; saliendo = false; if (!enMapa) return
+  mapa.ir(id); $('#cartel span').textContent = 'Nadando hacia'; $('#cartel b').textContent = `${cuando(r)}  ·  ${r.lugar.replace(/[\s\-–·,]+$/, '')}`; $('#cartel').hidden = false; clearTimeout(tCartel); tCartel = setTimeout(() => { $('#cartel').hidden = true }, 3200)
+}
+async function abrirMapa(desde) {
   snd.encender(); enMapa = true; document.body.classList.add('mapa'); $('#mapa').hidden = false
   try {
-    mapa ||= new MapaPuertas($('#lienzo-mapa'), { alElegir: entrarPorPuerta, alNadar: si => si ? snd.andar('nadar') : snd.parar(), alAbrir: () => snd.clic() })
+    mapa ||= new MapaPuertas($('#lienzo-mapa'), { conTubo: () => mundo.crt, alBrazada: k => snd.brazada(k), alNivel: n => { snd.nave(n); if (nivelAnt != null && n !== nivelAnt) snd.cambiarNivel(n - nivelAnt); nivelAnt = n; $$('#mapa-niveles button').forEach(b => (b.ariaPressed = String(+b.dataset.n === n))); $('#mapa .rot.der').textContent = ['EL FONDO · antes de 1970', 'AGUAS MEDIAS · 1970 a 1999', 'LA SUPERFICIE · desde 2000'][n] }, alCerca: p => { if (p) snd.cercaPuerta(); const b = $('#mapa-abrir'); b.hidden = !p; if (p) { b.textContent = `Abrir  ${p.anio}  ·  ${p.titulo}`; b.onclick = () => mapa.ir(p.id) } }, alElegir: id => { snd.cruzar(1); entrarPorPuerta(id) }, alNadar: si => { if (si) { snd.burbujas(9); $('#mapa-saltar').hidden = false } }, alAbrir: () => snd.puerta() })
+    if (typeof desde === 'string') mapa.ultima = desde
     const salas = puertasDeSalas(); await mapa.abrir(salas); if (!enMapa) return mapa.cerrar()
     $('#mapa-puertas').replaceChildren(...salas.map(s => h('button', { type: 'button', ariaLabel: `Nadar hasta ${s.titulo}, ${s.anio}`, title: s.titulo, onclick: () => mapa.ir(s.id) }, s.anio)))
   } catch (e) { cerrarMapa(); avisar('No se pudo abrir el mapa de puertas en este navegador.'); console.error(e) }
 }
-function cerrarMapa() { enMapa = false; desdeMapa = false; mapa?.cerrar(); document.body.classList.remove('mapa'); $('#mapa').hidden = true }
-async function entrarPorPuerta(id) { document.body.classList.add('llegando'); cerrarMapa(); desdeMapa = true; await entrarSala(id, { directo: true }) }
-$('#b-mapa').onclick = abrirMapa; $('#mapa-volver').onclick = cerrarMapa
+let nivelAnt = null
+function cerrarMapa() { snd.nave(null); nivelAnt = null; enMapa = false; desdeMapa = false; mapa?.cerrar(); document.body.classList.remove('mapa'); $('#mapa').hidden = true; $('#mapa-saltar').hidden = true; $('#cartel').hidden = true; snd.parar() }
+async function entrarPorPuerta(id) { document.body.classList.add('llegando', 'por-puerta'); cerrarMapa(); desdeMapa = true; await entrarSala(id, { directo: true }); setTimeout(() => document.body.classList.remove('por-puerta'), 1800) }
+$('#mapa-sumar').onclick = () => $('#b-sumar').click()
+$('#mapa-ambiente').onclick = () => $('#b-ambiente').click(); $('#mapa-ambiente').textContent = 'Ambiente: ' + (ambienteSi ? 'sí' : 'no')
+$('#mapa-menu').addEventListener('click', e => { if (e.target.closest('button')) $('#mapa-menu').open = false })
+for (const b of $$('#mapa-niveles button')) b.onclick = () => mapa?.irANivel(+b.dataset.n)
+// el sonido necesita un gesto: el primer toque lo enciende
+if (!PROY) for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => snd.encender(), { capture: true })
+$('#b-mapa').onclick = () => abrirMapa(); $('#mapa-saltar').onclick = () => mapa?.llegar(); $('#mapa-volver').onclick = cerrarMapa
 addEventListener('keydown', e => { if (e.key === 'Escape' && enMapa && !document.querySelector('dialog[open]')) cerrarMapa() })
 // Entrar a una sala elegida. La primera vez se entra directo; desde otra sala se viaja solo.
 async function entrarSala(id, { directo = false } = {}) {
@@ -107,7 +125,7 @@ async function irA(id, { orden = true } = {}) {
   const s = sitioDe(id); if (!s || viajando) return; if (contando) colgar(false); if (orden) mandar({ tipo: 'ir', id }); const i = s.recuerdos.findIndex(r => r.id === id), r = s.recuerdos[i]
   if (firma(s) === firma(sitio)) { mundo.mirar(mundo.centro(i), 0); mundo.golpe(.2, .5); snd.nieve(.3); await espera(900); return }
   viajando = true; soltarVideo(); document.body.classList.add('viaja'); const v = vehiculoDe(r), desde = ultimoFrente ? anio(ultimoFrente) : new Date().getFullYear(), a = anio(r)
-  $('#trayecto').hidden = false; $('#trayecto-txt').textContent = `${VOY[v]} hacia ${r.lugar}, ${a}`; osd.estado(a < desde ? 'REBOBINA' : 'AVANZA'); osd.lugar(''); snd.nieve(.6, .22); snd.andar(v)
+  $('#trayecto').hidden = false; $('#trayecto-txt').textContent = `${VOY[v]} hacia ${r.lugar}, ${a}`; osd.estado(a < desde ? 'REBOBINA' : 'AVANZA'); osd.lugar(''); snd.nieve(.6, .22); snd.andar(v); mundo.tonoViaje = r.relatos.length ? 1 : 0
   // durante el camino ya se ve y se oye el lugar de destino
   mundo.paisaje(r.region); mundo.ambientar(r.region); mundo.clima(climaDeSitio(s)); if (!PROY) { snd.ambiente(ambienteDe(s)); snd.climaSonido(climaDeSitio(s)) }
   const lugar = r.lugar.replace(/[\s\-–·,]+$/, ''), cartel = (arriba, abajo) => { $('#cartel span').textContent = arriba; $('#cartel b').textContent = abajo; $('#cartel').hidden = false; clearTimeout(tCartel); tCartel = setTimeout(() => { $('#cartel').hidden = true }, 3200) }
@@ -188,7 +206,7 @@ async function recorrerSola() {
 // ---------- en vivo ----------
 let tAviso; function avisar(t, ir) { const a = $('#aviso'); $('p', a).textContent = t; const b = $('button', a); b.hidden = !ir; b.onclick = () => { a.hidden = true; ir() }; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => (a.hidden = true), ir ? 14000 : 6000) }
 const mios = new Set()
-async function refrescar(id) { const f = firma(sitio), r = sitio?.recuerdos[mundo.frente().i]; agrupar(); if (enVideoteca) { indice(); return } if (sitio) pintaRecorrido(); if (!sitios.length) return salirDeSala(); const s = (r && sitioDe(r.id)) || sitios[0]; if (viajando) return; if (firma(s) !== f) { if (contando) { setTimeout(() => refrescar(id), 1500); return } await mostrar(s, Math.max(0, s.recuerdos.findIndex(x => x.id === (id && s.recuerdos.some(y => y.id === id) ? id : r?.id)))) } else { sitio = s; etiquetar() } }
+async function refrescar(id) { const f = firma(sitio), r = sitio?.recuerdos[mundo.frente().i]; agrupar(); if (enVideoteca) { indice(); if (enMapa && sitios.length) abrirMapa(); return } if (sitio) pintaRecorrido(); if (!sitios.length) return salirDeSala(); const s = (r && sitioDe(r.id)) || sitios[0]; if (viajando) return; if (firma(s) !== f) { if (contando) { setTimeout(() => refrescar(id), 1500); return } await mostrar(s, Math.max(0, s.recuerdos.findIndex(x => x.id === (id && s.recuerdos.some(y => y.id === id) ? id : r?.id)))) } else { sitio = s; etiquetar() } }
 function escucharSala() {
   if (PROY && !esGuia) return // las otras paredes siguen a la primera
   const f = new EventSource('/api/vivo'); let cayo = false; if (esGuia) for (const t of ['nuevo', 'voz', 'fuera', 'todo']) f.addEventListener(t, () => canal.postMessage({ tipo: 'refresca' }))
@@ -216,9 +234,9 @@ function acciones(r) {
 }
 // Una tarjeta como el rótulo de un casete: miniatura, año, lugar y evento
 function tarjeta(l, pie) {
-  const r = l[0], anios = [...new Set(l.map(anio))], cuando = anios.length > 1 ? `${anios[0]}–${anios.at(-1)}` : String(anios[0]), lugar = r.lugar.replace(/[\s\-–·,]+$/, ''), video = l.some(x => x.video)
-  const boton = h('button', { className: 'entrar', onclick: () => entrarSala(r.id) }, h('img', { src: r.foto, alt: '', loading: 'lazy' }), h('b', {}, cuando), h('span', {}, lugar), r.evento ? h('em', {}, r.evento) : null, h('small', {}, [l.length > 1 ? `${l.length} recuerdos` : (r.relatos.length ? r.relatos.map(x => x.persona).join(', ') : 'Sin historia todavía'), video ? '▶ con video' : ''].filter(Boolean).join(' · ')))
-  return h('article', { className: 'casete' }, boton, pie)
+  const r = l[0], anios = [...new Set(l.map(anio))], fechaTxt = anios.length > 1 ? `${anios[0]}–${anios.at(-1)}` : cuando(r), lugar = r.lugar.replace(/[\s\-–·,]+$/, ''), video = l.some(x => x.video)
+  const boton = h('button', { className: 'entrar', onclick: () => entrarSala(r.id) }, h('img', { src: r.foto, alt: '', loading: 'lazy' }), h('b', {}, fechaTxt), h('span', {}, lugar), r.evento ? h('em', {}, r.evento) : null, h('small', {}, [l.length > 1 ? `${l.length} recuerdos` : (r.relatos.length ? r.relatos.map(x => x.persona).join(', ') : 'Sin historia todavía'), video ? '▶ con video' : ''].filter(Boolean).join(' · ')))
+  return h('article', { className: l.some(x => x.relatos.length) ? 'casete con-voz' : 'casete' }, boton, pie)
 }
 function indice() {
   const g = grupos(); if (filtro && !g.some(x => x[2] === filtro)) filtro = ''
@@ -238,7 +256,7 @@ snd.ambienteSonido(ambienteSi); $('#b-ambiente').textContent = 'Ambiente: ' + (a
 const pintaCrt = () => { $('#b-crt').textContent = 'TV: ' + (mundo.crt ? 'sí' : 'no'); $('#b-crt').ariaPressed = String(mundo.crt); document.body.classList.toggle('tubo', mundo.crt) }
 mundo.crt = localStorage.getItem('volver-crt') !== 'no'; pintaCrt()
 $('#b-crt').onclick = () => { mundo.crt = !mundo.crt; localStorage.setItem('volver-crt', mundo.crt ? 'sí' : 'no'); pintaCrt() }
-$('#b-ambiente').onclick = e => { ambienteSi = !ambienteSi; snd.ambienteSonido(ambienteSi); localStorage.setItem('volver-ambiente', ambienteSi ? 'sí' : 'no'); e.target.textContent = 'Ambiente: ' + (ambienteSi ? 'sí' : 'no'); e.target.ariaPressed = String(ambienteSi) }
+$('#b-ambiente').onclick = e => { ambienteSi = !ambienteSi; snd.ambienteSonido(ambienteSi); localStorage.setItem('volver-ambiente', ambienteSi ? 'sí' : 'no'); for (const b of [$('#b-ambiente'), $('#mapa-ambiente')]) { b.textContent = 'Ambiente: ' + (ambienteSi ? 'sí' : 'no'); b.ariaPressed = String(ambienteSi) } e.target.ariaPressed = String(ambienteSi) }
 // relato (texto o voz), compartido por los dos formularios
 function campoRelato(caja) {
   caja.append($('#t-relato').content.cloneNode(true)); const b = $('.g-voz', caja), est = $('.g-estado', caja), au = $('audio', caja); let rec, audio = null, t0, reloj
@@ -268,7 +286,7 @@ function leerFecha(t) { t = t.trim(); let m; if (/^\d{4}$/.test(t)) return t; if
 function enviar(f, d, armar, bueno) { f.onsubmit = async e => { e.preventDefault(); const er = $('.error', d), b = $('footer .lleno', d); er.textContent = ''; let x; try { x = armar() } catch (q) { er.textContent = q.message; return } b.disabled = true; const t = b.textContent; b.textContent = 'Guardando'; try { const r = await pedir(...x); d.close(); await bueno(r) } catch (q) { er.textContent = q.message } finally { b.disabled = false; b.textContent = t } } }
 const pide = (c, m) => { if (!c) throw new Error(m) }
 const relatoDe = (f, r) => { pide(!r.graba, 'Para la grabación antes de guardar.'); pide(f.persona.value.trim(), 'Falta el nombre de quien cuenta.'); pide(f.texto.value.trim() || r.audio, 'Escribe la historia o grábala con la voz.'); return { persona: f.persona.value, texto: f.texto.value, audio: r.audio || undefined } }
-enviar(fS, dS, () => { pide(foto, 'Falta la foto. Tómala con la cámara o elige un archivo.'); pide(fS.lugar.value.trim(), 'Falta el lugar.'); pide(fS.region.value, 'Elige la región de la foto.'); const fe = leerFecha(fS.fecha.value); pide(fe, 'Escribe un año, como 1987, o una fecha, como 14/03/1987.'); return ['/api/recuerdos', 'POST', { foto, evento: fS.evento.value, lugar: fS.lugar.value, region: fS.region.value, provincia: fS.provincia.value || undefined, fecha: fe, vehiculo: 'auto', es360: fS.es360.checked, ...relatoDe(fS, rS) }] }, async r => { mios.add(r.id); if (!recuerdos.some(x => x.id === r.id)) recuerdos.push(r); agrupar(); if (enVideoteca) { indice(); avisar(`Sumaste ${r.lugar}, ${anio(r)}`, () => entrarSala(r.id)) } else await irA(r.id) })
+enviar(fS, dS, () => { pide(foto, 'Falta la foto. Tómala con la cámara o elige un archivo.'); pide(fS.lugar.value.trim(), 'Falta el lugar.'); pide(fS.region.value, 'Elige la región de la foto.'); const fe = leerFecha(fS.fecha.value); pide(fe, 'Escribe un año, como 1987, o una fecha, como 14/03/1987.'); return ['/api/recuerdos', 'POST', { foto, evento: fS.evento.value, lugar: fS.lugar.value, region: fS.region.value, provincia: fS.provincia.value || undefined, fecha: fe, vehiculo: 'auto', es360: fS.es360.checked, ...relatoDe(fS, rS) }] }, async r => { mios.add(r.id); if (!recuerdos.some(x => x.id === r.id)) recuerdos.push(r); agrupar(); if (enVideoteca) { indice(); if (enMapa) abrirMapa(); avisar(`Sumaste ${r.lugar}, ${anio(r)}`, () => entrarSala(r.id)) } else await irA(r.id) })
 let vozPara; $('#otra-voz').onclick = () => { vozPara = contando.id; colgar(); fV.reset(); rV.limpiar(); $('.error', dV).textContent = ''; abrir(dV) }
 enviar(fV, dV, () => ['/api/recuerdos/' + vozPara + '/relatos', 'POST', relatoDe(fV, rV)], async r => { mios.add(r.relatos.at(-1).id); const i = recuerdos.findIndex(x => x.id === r.id); recuerdos[i] = r; await refrescar(); descolgar(sitio.recuerdos.findIndex(x => x.id === r.id), r.relatos.length - 1) })
 // proyectar
@@ -365,6 +383,34 @@ fI.onsubmit = async e => {
   await refrescar()
 }
 
+// ---------- cargar mi carpeta de una vez ----------
+let cargandoCarpeta = false
+async function revisarCarpeta() {
+  if (!local || PROY) return
+  const d = await pedir('/api/carpeta').catch(() => null), n = d?.nuevos.length || 0
+  for (const b of $$('.de-carpeta')) { b.hidden = !n || cargandoCarpeta; b.textContent = `Cargar mi carpeta (${n})` }
+  return d
+}
+async function cargarCarpeta() {
+  if (cargandoCarpeta) return; const d = await revisarCarpeta(); if (!d?.nuevos.length) return
+  cargandoCarpeta = true; for (const b of $$('.de-carpeta')) b.hidden = true
+  let hechos = 0; const fallos = []
+  for (const [n, a] of d.nuevos.entries()) {
+    avisar(`Cargando ${n + 1} de ${d.nuevos.length}: ${a.nombre}`)
+    try {
+      const res = await fetch('/api/carpeta/' + encodeURIComponent(a.nombre)); if (!res.ok) throw new Error('no se pudo leer')
+      const blob = await res.blob(), ext = a.nombre.split('.').pop().toLowerCase(), tipo = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }[ext]
+      const f = new File([blob], a.nombre, { type: tipo, lastModified: a.modificado }), leida = await imp.leerFechaDe(f), foto = (await imp.cuadro(f)).toDataURL('image/jpeg', .88), video = imp.esVideo(f) ? await imp.subirVideo(f) : undefined
+      const r = await pedir('/api/recuerdos', 'POST', { importado: true, lugar: SIN_NOMBRE, fecha: leida.fecha, sinFecha: leida.origen !== 'toma', foto, video, origen: `${a.nombre}|${a.tamano}` })
+      mios.add(r.id); if (!recuerdos.some(x => x.id === r.id)) recuerdos.push(r); hechos++
+    } catch (e) { fallos.push(a.nombre); console.error(a.nombre, e) }
+  }
+  cargandoCarpeta = false; await refrescar(); await revisarCarpeta()
+  avisar(`Se cargaron ${hechos}.${fallos.length ? ' No se pudieron: ' + fallos.join(', ') : ' Ponles nombre y lugar con Etiquetar.'}`)
+  return { hechos, fallos }
+}
+for (const b of $$('.de-carpeta')) b.onclick = cargarCarpeta
+
 // ---------- latido ----------
 let ant = performance.now(), mirado = -1, tMirada = 0
 function latido(t) {
@@ -379,12 +425,12 @@ async function empezar() {
   requestAnimationFrame(latido)
   try { await Promise.all([traer(), mundo.cargar(), document.fonts.load('30px Cinta')]) } catch (e) { osd.estado('SIN SEÑAL'); avisar(e.message); return }
   const s = PROY && (sitios.find(x => x.recuerdos.some(r => !r.ejemplo)) || sitios[0]); if (s) { sitio = s; await mundo.ponerSitio(s, 0); etiquetar(); rotular(true) }
-  cargando = false; escucharSala()
+  cargando = false; escucharSala(); revisarCarpeta()
   if (PROY) { document.body.className = 'proyecta' + (salida === 'pantalla' ? '' : ' envuelve'); $('#telon').hidden = false; $('#telon-txt').textContent = salida === 'pared' ? `Pared ${num('pared', 1)} de ${num('paredes', 1)}. Lleva esta ventana a su proyector y pulsa el botón.` : 'Lleva esta ventana a la pantalla que vas a proyectar y pulsa el botón.'
     $('#telon button').onclick = () => { document.documentElement.requestFullscreen?.().catch(() => {}); if (!esGuia) sonido = false; snd.encender(); $('#telon').hidden = true; document.body.classList.add('empezo'); dentro = true; canal.postMessage({ tipo: 'hola' }); if (esGuia) recorrerSola() } }
-  else indice()
+  else { indice(); if (sitios.length) abrirMapa() }
 }
-window.speechSynthesis?.getVoices(); window.volver = { mundo, get estado() { return { viajando, contando, sitio, recuerdos, enVideoteca } }, get mapa() { return mapa }, entrarSala, irA, descolgar, colgar }
+window.speechSynthesis?.getVoices(); window.volver = { mundo, get estado() { return { viajando, contando, sitio, recuerdos, enVideoteca } }, get mapa() { return mapa }, cargarCarpeta, entrarSala, irA, descolgar, colgar }
 empezar()
 
 // La línea de tiempo se apoya justo encima de la barra, tenga una fila o varias

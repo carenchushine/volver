@@ -82,12 +82,19 @@ async function subirVideo(q) {
   await h.close(); if (!n) { await fsp.rm(f, { force: true }); mal('El video llegó vacío.') }
   return '/medios/' + nombre
 }
+// Carpeta de la que se puede cargar todo de una vez (solo desde esta computadora)
+const CARPETA = process.env.VOLVER_CARPETA || path.join(os.homedir(), 'Desktop', 'REFERENCIAS', 'fotos'), DE_CARPETA = /\.(jpe?g|png|webp|heic|heif|mp4|mov|m4v|webm)$/i
+async function enCarpeta() {
+  const nombres = await fsp.readdir(CARPETA).catch(() => []), lista = []
+  for (const nombre of nombres.sort()) { if (nombre.startsWith('.') || !DE_CARPETA.test(nombre)) continue; const st = await fsp.stat(path.join(CARPETA, nombre)).catch(() => null); if (st?.isFile()) lista.push({ nombre, tamano: st.size, modificado: st.mtimeMs }) }
+  return lista
+}
 // Lo que organiza un recuerdo: cuándo, dónde y en qué ocasión
 function etiquetas(d) {
   const lugar = txt(d.lugar, 80, 'Falta el lugar.'), fecha = txt(d.fecha, 10); if (!FECHA.test(fecha)) mal('La fecha necesita al menos un año, por ejemplo 1987.')
-  if (!REGIONES[d.region]) mal('Elige una región de la lista.'); if (d.provincia && !PROVINCIAS[d.provincia]) mal('Elige una provincia de la lista.')
+  if (!REGIONES[d.region] && !(d.importado && !d.region)) mal('Elige una región de la lista.'); if (d.provincia && !PROVINCIAS[d.provincia]) mal('Elige una provincia de la lista.')
   const evento = txt(d.evento, 60)
-  return { lugar, fecha, region: d.region, ...(d.provincia ? { provincia: d.provincia, coordenadas: PROVINCIAS[d.provincia].coord } : {}), ...(evento ? { evento } : {}) }
+  return { lugar, fecha, ...(d.region ? { region: d.region } : {}), ...(d.provincia ? { provincia: d.provincia, coordenadas: PROVINCIAS[d.provincia].coord } : {}), ...(evento ? { evento } : {}) }
 }
 const borrarMedios = async m => { for (const u of [m.foto, m.video, ...m.relatos.map(r => r.audio)]) if (u?.startsWith('/medios/')) await fsp.rm(path.join(MEDIOS, path.basename(u)), { force: true }) }
 
@@ -105,6 +112,8 @@ async function atender(q, r, local) {
     const p = decodeURIComponent(u.pathname)
     if (p === '/api/recuerdos' && q.method === 'GET') return json(r, 200, { recuerdos: libro.recuerdos, local })
     if (p === '/api/vivo') { r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' }); r.write('retry: 2000\n\n'); r.local = local; oyentes.add(r); q.on('close', () => oyentes.delete(r)); return }
+    if (p === '/api/carpeta' && local && q.method === 'GET') { const ya = new Set([...libro.recuerdos.map(x => x.origen), ...(libro.descartados || [])]); return json(r, 200, { ruta: CARPETA, nuevos: (await enCarpeta()).filter(a => !ya.has(a.nombre + '|' + a.tamano)) }) }
+    if (p.startsWith('/api/carpeta/') && local && q.method === 'GET') { const a = (await enCarpeta()).find(x => x.nombre === p.slice(13)); if (!a) return json(r, 404, { error: 'Ese archivo no está en la carpeta.' }); r.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': a.tamano, 'Cache-Control': 'no-store' }); return fs.createReadStream(path.join(CARPETA, a.nombre)).pipe(r) }
     if (p === '/api/videos' && q.method === 'POST') return json(r, 201, { url: await subirVideo(q) })
     if (p === '/api/recuerdos' && q.method === 'POST') {
       const d = await cuerpo(q), e = etiquetas(d)
@@ -112,7 +121,7 @@ async function atender(q, r, local) {
       // Al importar se puede sumar sin historia todavía; alguien la contará después
       const rel = d.importado && !d.texto && !d.audio ? null : await relato(d), foto = await medio(d.foto, 'foto')
       const suma = txt(d.persona, 60), origen = txt(d.origen, 200)
-      const m = { id: crypto.randomBytes(6).toString('hex'), ...e, foto, ...(d.video ? { video: d.video } : {}), ...(suma ? { suma } : {}), ...(origen ? { origen } : {}), vehiculo: 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: rel ? [rel] : [] }
+      const m = { id: crypto.randomBytes(6).toString('hex'), ...e, foto, ...(d.video ? { video: d.video } : {}), ...(suma ? { suma } : {}), ...(origen ? { origen } : {}), ...(d.sinFecha ? { sinFecha: true } : {}), vehiculo: 'auto', es360: !!d.es360, ejemplo: false, creado: Date.now(), relatos: rel ? [rel] : [] }
       libro.recuerdos.push(m); await guardar(); avisar('nuevo', m); return json(r, 201, m)
     }
     let k
@@ -124,12 +133,12 @@ async function atender(q, r, local) {
     if ((k = /^\/api\/recuerdos\/([\w-]+)$/.exec(p)) && q.method === 'PATCH') {
       if (!local) return json(r, 403, { error: 'Solo se puede corregir desde la computadora que abrió la sala.' })
       const m = libro.recuerdos.find(x => x.id === k[1]); if (!m) return json(r, 404, { error: 'Esa foto ya no está.' })
-      const e = etiquetas(await cuerpo(q)); delete m.evento; delete m.provincia; delete m.coordenadas; Object.assign(m, e); await guardar(); avisar('todo', {}); return json(r, 200, m)
+      const e = etiquetas(await cuerpo(q)); delete m.evento; delete m.provincia; delete m.coordenadas; if (e.fecha !== m.fecha) { delete m.sinFecha; delete m.fechaMuestra } Object.assign(m, e); await guardar(); avisar('todo', {}); return json(r, 200, m)
     }
     if ((k = /^\/api\/recuerdos\/([\w-]+)$/.exec(p)) && q.method === 'DELETE') {
       if (!local) return json(r, 403, { error: 'Solo se puede quitar desde la computadora que abrió la sala.' })
       const i = libro.recuerdos.findIndex(x => x.id === k[1]); if (i < 0) return json(r, 404, { error: 'Esa foto ya no está.' })
-      const [m] = libro.recuerdos.splice(i, 1); await guardar(); await borrarMedios(m); avisar('fuera', { ids: [m.id] }); return json(r, 200, {})
+      const [m] = libro.recuerdos.splice(i, 1); if (m.origen) (libro.descartados ||= []).push(m.origen); await guardar(); await borrarMedios(m); avisar('fuera', { ids: [m.id] }); return json(r, 200, {})
     }
     if (p === '/api/ejemplos' && local && ['DELETE', 'POST'].includes(q.method)) {
       const ids = libro.recuerdos.filter(x => x.ejemplo).map(x => x.id); libro.recuerdos = libro.recuerdos.filter(x => !x.ejemplo)

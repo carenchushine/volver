@@ -3,13 +3,20 @@
 <body class="lobby"><canvas id="lienzo" aria-label="Espacio de recuerdos en 3D. Arrastra o usa las flechas para girar."></canvas>
 <div id="osd" aria-hidden="true"><span id="osd-estado">PLAY<i></i></span><span id="osd-fecha"></span><span id="osd-lugar"></span></div>
 <main id="videoteca" aria-label="Salas de recuerdos">
-<header><h1>Volver</h1><p id="vt-sub">Cargando…</p></header>
+<header><h1>Volver</h1><p id="vt-sub">Cargando…</p><p class="leyenda"><span class="r">Rojo: tiene voz</span><span class="g">Gris: en silencio</span></p><button type="button" class="de-carpeta" hidden></button></header>
 <div class="filtros"><div id="album-vistas" role="group" aria-label="Organizar por"></div><div id="album-filtro" role="group" aria-label="Mostrar solo"></div></div>
 <div id="indice"></div>
 <p class="vt-pie solo-local"><button type="button" id="ejemplos" hidden></button></p>
 </main>
 <section id="mapa" hidden aria-label="Mapa de puertas"><canvas id="lienzo-mapa" aria-label="Salón bajo el agua con una puerta por sala"></canvas>
-<button id="mapa-volver">◀◀ Volver a las salas</button><p id="mapa-ayuda">Elige una puerta. Rueda o arrastra para avanzar.</p><nav id="mapa-puertas" aria-label="Puertas"></nav></section>
+<header><h1>Volver</h1><p id="mapa-ayuda">Nada con la rueda, las flechas o arrastrando. Q y E suben y bajan. Toca una puerta para entrar.</p></header>
+<details id="mapa-menu"><summary>☰ Menú</summary><div>
+<button id="mapa-sumar">+ Sumar fotos o videos</button><button class="de-carpeta" hidden></button><button id="mapa-volver">▦ Videoteca</button><button id="mapa-ambiente" type="button">Ambiente: sí</button>
+<p class="leyenda"><span class="r">Rojo: tiene voz</span><span class="g">Gris: en silencio</span></p>
+<p>Ir a un año</p><nav id="mapa-puertas" aria-label="Puertas por año"></nav></div></details>
+<span class="rot izq" aria-hidden="true">PLAY ▶</span><span class="rot der"></span>
+<div id="mapa-niveles" role="group" aria-label="Nivel del agua"><button type="button" data-n="2" aria-label="Subir a la superficie" title="Superficie">▲</button><button type="button" data-n="1" aria-label="Aguas medias" title="Aguas medias">●</button><button type="button" data-n="0" aria-label="Bajar al fondo" title="Fondo">▼</button></div>
+<div id="mapa-pie"><button id="mapa-abrir" hidden></button><button id="mapa-saltar" hidden>Llegar ya</button></div></section>
 <button id="b-atras">◀◀ Volver</button>
 <p id="rotulo" aria-live="polite"></p>
 <nav id="linea" aria-label="Recuerdos por año"></nav>
@@ -21,7 +28,7 @@
 <div id="cartel" hidden><span></span><b></b></div>
 <section id="trayecto" hidden><p id="trayecto-txt"></p><button id="llegar">Llegar ya</button></section>
 <div id="aviso" role="status" hidden><p></p><button class="lleno">Ir a verla</button></div>
-<nav id="barra" aria-label="Acciones"><button id="b-sumar" class="lleno">Sumar una foto</button><button id="b-importar">Importar</button><button id="b-mapa">Mapa de puertas</button><button id="b-viajar">Salas</button><button id="b-proyectar">Proyectar</button><button id="b-invitar" hidden>Invitar</button><button id="b-giro" hidden>Girar con el teléfono</button><button id="b-sonido" aria-pressed="true">Sonido: sí</button><button id="b-ambiente" aria-pressed="false">Ambiente: no</button><button id="b-clima" aria-pressed="true">Clima: sí</button><button id="b-crt" aria-pressed="true">TV: sí</button></nav>
+<nav id="barra" aria-label="Acciones"><button id="b-sumar" class="lleno">Sumar una foto</button><button id="b-importar">Importar</button><button id="b-mapa">Mapa de puertas</button><button id="b-viajar">Salas</button><button id="b-proyectar">Proyectar</button><button id="b-invitar" hidden>Invitar</button><button id="b-giro" hidden>Girar con el teléfono</button><button id="b-sonido" aria-pressed="true">Sonido: sí</button><button id="b-ambiente" aria-pressed="true">Ambiente: sí</button><button id="b-clima" aria-pressed="true">Clima: sí</button><button id="b-crt" aria-pressed="true">TV: sí</button></nav>
 
 <dialog id="d-sumar"><form novalidate><header><h2>Sumar una foto</h2><button type="button" class="cerrar">Cerrar</button></header>
 <div class="cuerpo"><button type="button" id="ir-importar">Importar varias fotos o videos</button><div class="toma"><video playsinline muted hidden></video><img alt="Tu foto" hidden><p class="vacio">Todavía no hay foto</p></div>

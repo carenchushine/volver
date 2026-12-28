@@ -21,11 +21,11 @@ void main(){ vUv=uv; vec3 d=position; float h=texture2D(uHondo,uv).r;
 export const laminaV = /* glsl */`
 varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
 export const laminaF = /* glsl */`
-uniform sampler2D uImg; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uI,uAsp,uColor; varying vec2 vUv; ${comun}
+uniform sampler2D uImg; uniform float uT,uForma,uN,uTonoBase,uVoz,uVozI,uI,uAsp,uColor,uRojo; varying vec2 vUv; ${comun}
 void main(){
   vec2 b=vec2(.014/uAsp,.014); float fila=floor(vUv.y*240.); float banda=smoothstep(.05,0.,abs(vUv.y-fract(uT*.07)*1.3+.15));
   vec2 q=(vUv-b)/(1.-2.*b); q.x+=(hash(vec2(fila,floor(uT*9.)))-.5)*(.0016+.008*banda)/uAsp;   /* tracking */ float dentro=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);
-  float tn=uN<1.5?uTonoBase:mod(uI+uTonoBase,2.);
+  float tn=uRojo;
   vec3 f=texture2D(uImg,clamp(q,0.,1.)).rgb; float l=clamp((brillo(f)-.5)*1.08+.5,0.,1.)*.82;
   float mia=(uVozI<-.5)?0.:(1.-step(.5,abs(uI-uVozI)))*uVoz;
   vec3 col=mix(tono(l,tn),f*.96,max(mia*.95,uColor*.9));
@@ -151,7 +151,8 @@ void main(){ vec2 u=vUv; float t=floor(uT*mix(8.,18.,uFx)); vec2 px=vec2(u.x*uRe
   float ray2=(1.-smoothstep(0.,.0012,abs(vUv.x-hash(vec2(floor(uT*.7),2.)))))*step(.72,hash(vec2(floor(uT*.7),5.)))*.16; c+=ray2*uFx;
   float n=hash(floor(px*vec2(.7,1.))+t*3.3); vec3 nieve=mix(vec3(.10,.10,.20),vec3(.72,.76,.98),n*n*1.15); nieve*=.75+.5*smoothstep(.2,.0,abs(vUv.x-fract(uT*.6))); c=mix(c,nieve,uNieve*.42);
   float bl=smoothstep(uBlanco*.75-.08,uBlanco*.75-.14,abs(vUv.y-.5))*step(.01,uBlanco); c=mix(c,vec3(1.,.995,.98),bl);
-  vec2 q=vUv-.5; c=mix(c,c*uReg,uRegK);
+  vec2 q=vUv-.5; c=mix(c,c*uReg,uRegK*.5);
+  c=clamp((c-.46)*1.16+.46,0.,1.); c*=1.-.2*smoothstep(.66,.9,ruido(vUv*vec2(4.,3.)+floor(uT*5.)*.41)); c+=(hash(floor(px*1.1)+t*2.3)-.5)*.07;
   // clima: nubes que pasan, niebla en el horizonte, lluvia en velo, viento en partículas, noche y sol. Suave: no tapa la foto.
   float nub=uClima.x, llu=uClima.y, nie=uClima.z, vie=uClima.w, noc=uCl2.x, sol=uCl2.y;
   c*=1.-nub*(.10+.16*ruido(vec2(vUv.x*3.,vUv.y*1.5)+vec2(uT*.004,0.)));
