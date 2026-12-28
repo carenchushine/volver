@@ -1,0 +1,35 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Volver</title>
+<link rel="stylesheet" href="/estilo.css"><script type="importmap">{"imports":{"three":"/lib/three.module.js"}}</script><script type="module" src="/app.js"></script></head>
+<body class="portada"><canvas id="lienzo" aria-label="Espacio de recuerdos en 3D. Arrastra o usa las flechas para girar."></canvas>
+<div id="osd" aria-hidden="true"><span id="osd-estado">PLAY<i></i></span><span id="osd-fecha"></span><span id="osd-lugar"></span></div>
+<section id="portada"><h1>Volver</h1><div class="bajo"><p>Cada foto se abre y te rodea. Gira para mirar, descuelga un teléfono para escuchar a quien la trajo.</p><button id="entrar" class="lleno" disabled>Cargando</button></div></section>
+<div id="etiquetas"></div>
+<section id="relato" hidden aria-label="Historia de la foto"><p id="subtitulo" aria-live="polite"></p><div class="mesa"><div id="voces" role="group" aria-label="Elegir quién cuenta"></div><div class="fila"><span id="fuente"></span><button id="otra-voz">Sumar otra voz</button><button id="colgar" class="lleno">Colgar</button></div></div></section>
+<section id="trayecto" hidden><p id="trayecto-txt"></p><button id="llegar">Llegar ya</button></section>
+<div id="aviso" role="status" hidden><p></p><button class="lleno">Ir a verla</button></div>
+<nav id="barra" aria-label="Acciones"><button id="b-sumar" class="lleno">Sumar una foto</button><button id="b-viajar">Viajar</button><button id="b-proyectar">Proyectar</button><button id="b-invitar" hidden>Invitar</button><button id="b-giro" hidden>Girar con el teléfono</button><button id="b-sonido" aria-pressed="true">Sonido: sí</button></nav>
+
+<dialog id="d-sumar"><form novalidate><header><h2>Sumar una foto</h2><button type="button" class="cerrar">Cerrar</button></header>
+<div class="cuerpo"><div class="toma"><video playsinline muted hidden></video><img alt="Tu foto" hidden><p class="vacio">Todavía no hay foto</p></div>
+<div class="fila toma-b"><button type="button" id="abrir-camara">Abrir la cámara</button><button type="button" id="disparar" class="lleno" hidden>Tomar la foto</button><label class="boton">Elegir un archivo<input type="file" id="archivo" accept="image/*"></label></div>
+<label class="linea" id="l-360" hidden><input type="checkbox" name="es360"> Es una foto 360 completa</label>
+<div class="dos"><label>Lugar<input name="lugar" maxlength="80" list="lugares" autocomplete="off"><datalist id="lugares"></datalist></label><label>Año o fecha<input name="fecha" maxlength="10" inputmode="numeric" placeholder="1987 o 14/03/1987" autocomplete="off"></label></div>
+<label>Cómo llegar<select name="vehiculo"><option value="auto">Según la fecha</option><option value="carreta">En carreta</option><option value="sulky">En sulky</option><option value="kombi">En Kombi</option><option value="gol">En un Volkswagen de los 90</option></select></label>
+<div class="de-relato"></div><p class="nota">La foto y la historia se guardan en esta computadora. Las ve quien entre a esta sala.</p></div>
+<footer><p class="error" role="alert"></p><button class="lleno">Sumar la foto</button></footer></form></dialog>
+
+<dialog id="d-voz"><form novalidate><header><h2>Sumar otra voz</h2><button type="button" class="cerrar">Cerrar</button></header><div class="cuerpo"><p>Cuenta tu versión de esta foto. Quien descuelgue podrá elegir a quién escuchar.</p><div class="de-relato"></div></div><footer><p class="error" role="alert"></p><button class="lleno">Sumar la voz</button></footer></form></dialog>
+<template id="t-relato"><label>Quién cuenta<input name="persona" maxlength="60" autocomplete="off"></label><label>La historia<textarea name="texto" rows="4" maxlength="4000"></textarea></label><div class="fila grabar"><button type="button" class="g-voz">Grabar con la voz</button><span class="g-estado"></span><audio controls hidden></audio></div></template>
+
+<dialog id="d-viajar"><header><h2>¿A quién quieres escuchar?</h2><button type="button" class="cerrar">Cerrar</button></header><div class="cuerpo" id="indice"></div><footer class="solo-local"><button type="button" id="ejemplos"></button></footer></dialog>
+
+<dialog id="d-proyectar"><form method="dialog"><header><h2>Proyectar</h2><button type="button" class="cerrar">Cerrar</button></header><div class="cuerpo">
+<label class="op"><input type="radio" name="salida" value="pantalla" checked><span><b>Un proyector o una tele</b>Se abre una ventana limpia para llevar a la otra pantalla.</span></label>
+<label class="op"><input type="radio" name="salida" value="360"><span><b>Imagen 360 completa</b>Toda la vuelta en una imagen de 2 a 1, para domos, proyectores 360 o programas de mapping.</span></label>
+<label class="op"><input type="radio" name="salida" value="pared"><span><b>Varias paredes</b>Una ventana por proyector. Juntas forman la vuelta.</span></label>
+<div class="dos" id="paredes" hidden><label>Proyectores<input type="number" name="paredes" min="2" max="8" value="3"></label><label>Grados que cubren entre todos<input type="number" name="arco" min="60" max="360" value="270"></label></div>
+<label class="linea"><input type="checkbox" id="dirigir" checked> La proyección sigue lo que hago en esta ventana</label><p class="nota">Si no tocas nada durante 40 segundos, la proyección recorre sola las fotos y descuelga los teléfonos.</p></div><footer><p class="error" role="alert"></p><button type="button" id="abrir-proyeccion" class="lleno">Abrir la proyección</button></footer></form></dialog>
+
+<dialog id="d-invitar"><header><h2>Invitar</h2><button type="button" class="cerrar">Cerrar</button></header><div class="cuerpo" id="invitar"></div></dialog>
+<section id="telon" hidden><p id="telon-txt"></p><button class="lleno">Empezar a pantalla completa</button></section>
+</body></html>

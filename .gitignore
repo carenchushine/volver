@@ -1,0 +1,4 @@
+datos/
+*.key
+*.crt
+.DS_Store

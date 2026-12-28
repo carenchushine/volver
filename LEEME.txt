@@ -1,0 +1,12 @@
+VOLVER
+
+Abrir: doble clic en «Abrir Volver.command». Se abre el navegador en http://localhost:4170
+Cerrar: cierra la ventana negra que apareció al abrir.
+
+Proyectar: botón «Proyectar» > «Abrir la proyección». Lleva la ventana nueva al proyector y pulsa «Empezar a pantalla completa».
+Invitar: botón «Invitar» > «Abrir la sala». Las personas escanean el código desde el mismo wifi.
+
+Las fotos, las historias y las voces se guardan en la carpeta «datos», al lado de este archivo. Para hacer una copia de seguridad, copia esa carpeta.
+Las cinco escenas que vienen puestas son ejemplos hechos por computadora. Se quitan en «Viajar» > «Quitar los ejemplos».
+
+Teclado: flechas para girar, W A S D para dar un paso, Escape para colgar.
