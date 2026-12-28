@@ -78,9 +78,7 @@
       color: var(--muted);
     }
     .meta-grid strong { color: var(--ink); }
-    figure {
-      margin: 24px 0;
-    }
+    figure { margin: 24px 0; }
     figure img {
       width: 100%;
       border-radius: 6px;
@@ -94,14 +92,14 @@
     }
     h2 {
       font-size: 19px;
-      margin: 32px 0 10px;
+      margin: 30px 0 10px;
       padding-bottom: 6px;
       border-bottom: 1px solid var(--line);
       color: var(--ink);
     }
     h3 {
       font-size: 15px;
-      margin: 18px 0 6px;
+      margin: 16px 0 6px;
       color: var(--accent);
     }
     ul, ol { padding-left: 20px; }
@@ -110,14 +108,14 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 14px;
-      margin: 20px 0;
+      margin: 18px 0;
     }
     .callout {
       background: #f7f4ef;
       border-left: 3px solid var(--accent);
       padding: 12px 16px;
       margin: 16px 0;
-      font-size: 14px;
+      font-size: 13.8px;
     }
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -127,7 +125,7 @@
       border-radius: 4px;
     }
     @media print {
-      body { background: #fff; font-size: 11pt; }
+      body { background: #fff; font-size: 10.8pt; }
       .print-bar { display: none; }
       .page { box-shadow: none; padding: 0; max-width: 100%; }
       h2 { page-break-after: avoid; }
@@ -151,7 +149,7 @@
         <div><strong>Año:</strong> 2026</div>
         <div><strong>Tipo de proyecto:</strong> Instalación web 3D interactiva y proyectable</div>
         <div><strong>Contacto:</strong> alegrecaren@gmail.com</div>
-        <div><strong>Repositorio:</strong> github.com/carenchushine/volver</div>
+        <div><strong>Repositorio:</strong> github.com/carenchushine/volver (<code>41a31a5</code>)</div>
         <div><strong>Estado:</strong> Prototipo funcional local-first</div>
       </div>
     </section>
@@ -162,36 +160,40 @@
     </figure>
 
     <h2>1. Introducción (motivaciones y justificación)</h2>
-    <p><em>Volver</em> surge del deseo de transformar el archivo fotográfico familiar y comunitario en un territorio habitable. En nuestra relación cotidiana con las imágenes, las fotografías suelen quedar encerradas en carpetas digitales o álbumes cerrados, separadas de las voces, los lugares y las atmósferas que les dieron sentido. Este proyecto propone revertir ese aislamiento: convertir cada foto o video en una sala tridimensional envolvente que se puede recorrer, escuchar y compartir en vivo.</p>
-    <p>Frente a plataformas en la nube que centralizan datos personales, la obra adopta una postura <strong>local-first</strong>: todo vive en la computadora que abre la sala, sin dependencias externas ni envío de recuerdos a servidores de terceros. Al mismo tiempo, combina gráficos 3D en tiempo real (Three.js), generación procedural de paisajes, climas y modelos (Blender/Python), y herramientas de proyección capaces de escalar desde una pantalla personal hasta una instalación espacial multipared o 360°.</p>
+    <p><em>Volver</em> nace de una necesidad profundamente emocional: el deseo de no perder las voces que sostienen nuestras fotografías. Con el paso del tiempo, las fotos familiares y los recuerdos de los lugares que habitamos suelen quedar archivados en silencio, reducidos a imágenes planas que pierden el tono, la risa, la pausa y el afecto de quienes estuvieron ahí. Este proyecto busca devolverles cuerpo, espacio y escucha: transformar cada fotografía o video en una sala habitable a la que se puede regresar.</p>
+    <p>Ese impulso afectivo atraviesa cada decisión estética y técnica de la obra: desde la figura de la <strong>nadadora</strong> que bucea entre puertas sumergidas —rodeada de peces y algas— como metáfora de sumergirse en la memoria, hasta el gesto íntimo de <strong>descolgar un teléfono de disco</strong> en una sala silenciosa y escuchar apenas el tono de línea esperando que alguien cuente su historia. Frente a plataformas comerciales en la nube, <em>Volver</em> elige una arquitectura <strong>local-first</strong> para cuidar la intimidad de los recuerdos.</p>
+    <div class="callout">
+      <strong>Alcance y tiempo de desarrollo:</strong> esta entrega corresponde a una primera versión funcional desarrollada en un plazo muy acotado. Por falta de más tiempo no fue posible profundizar aún en todas las capas visuales, sonoras y de integración con IA generativa que el proyecto proyecta; sin embargo, ya deja materializado su núcleo emocional, su arquitectura completa y su viabilidad real en pantalla y proyección.
+    </div>
 
     <h2>2. Descripción breve</h2>
-    <p><em>Volver</em> es una <strong>instalación web interactiva y proyectable</strong> que convierte fotografías y videos en salas 3D habitables organizadas por lugar, época y región argentina. Al ingresar, el espectador puede recorrer el archivo desde una videoteca o sumergirse en un <strong>mapa submarino de puertas</strong> —donde cada puerta lleva pintado su año y su color indica si posee relatos orales (rojo) o permanece en silencio (gris)— para elegir a qué recuerdo entrar.</p>
-    <p>Dentro de cada sala, la imagen envuelve al visitante: se puede girar 360° con mouse, teclado, pantalla táctil o giroscopio, mientras el cielo, el clima procedural y el paisaje sonoro se adaptan a la región geográfica. Un <strong>teléfono de disco virtual</strong> apoyado sobre un elemento del lugar (poste, mesa, banco, caja o tronco) permite escuchar la historia de esa foto en hasta nueve voces distintas, mediante grabaciones reales o síntesis de voz local.</p>
-    <p>Al cambiar de fecha, un <strong>viaje temporal</strong> traslada al espectador en vehículos de época acordes al año del recuerdo (carreta, sulky, Kombi o Volkswagen Gol de los noventa). La pieza ofrece tres modos de proyección y una <strong>sala compartida por código QR</strong> para que el público sume nuevas fotos y relatos desde sus celulares en la misma red Wi-Fi.</p>
+    <p><em>Volver</em> es una <strong>instalación web interactiva y proyectable</strong> que convierte fotografías y videos en salas 3D habitables organizadas por lugar, época y región argentina. Al ingresar, el espectador puede recorrer el archivo desde una videoteca o sumergirse en un <strong>mapa submarino de puertas</strong> —guiado por una nadadora con vestido de gasa y melena de hebras, rodeada de peces y algas al pie de los umbrales— donde cada puerta lleva pintado su año y su color revela su estado emocional: <strong>rojo</strong> cuando guarda una voz, <strong>gris</strong> cuando todavía permanece en silencio.</p>
+    <p>Dentro de cada sala, la imagen envuelve al visitante: se puede girar 360° con mouse, teclado, pantalla táctil o giroscopio, mientras el cielo, el clima procedural y el paisaje sonoro responden a la región geográfica y los controles permanecen ocultos hasta acercarse al borde inferior. En todas las salas hay un <strong>teléfono de disco virtual</strong> apoyado sobre un elemento del lugar (poste, mesa, banco, caja o tronco): si la foto tiene relatos, permite escuchar hasta nueve voces distintas; si nadie contó aún la historia, se escucha el tono telefónico invitando a romper ese silencio.</p>
+    <p>Al cambiar de fecha, un <strong>viaje temporal</strong> traslada al espectador en vehículos de época acordes al año del recuerdo (carreta, sulky, Kombi o Volkswagen Gol de los noventa). La pieza ofrece tres modos de proyección y una <strong>sala compartida por código QR</strong> para que familiares o visitantes sumen fotos y voces en vivo desde sus celulares en la misma red Wi-Fi.</p>
 
     <h2>3. Objetivos</h2>
     <h3>Objetivos generales</h3>
     <ul>
-      <li>Reflexionar sobre la fotografía y el video doméstico como espacios habitables de memoria colectiva.</li>
-      <li>Explorar el cruce entre web local-first, gráficos 3D en tiempo real y proyección expandida en la narración audiovisual.</li>
-      <li>Propiciar una experiencia participativa donde el público sea coautor del archivo oral durante la exhibición.</li>
+      <li>Revalorizar la fotografía y el video doméstico como espacios afectivos de memoria viva y escucha compartida.</li>
+      <li>Explorar el cruce entre web local-first, gráficos 3D en tiempo real y proyección expandida al servicio de una narrativa íntima.</li>
+      <li>Invitar al público a participar emocionalmente como coautor del archivo oral durante la exhibición.</li>
     </ul>
     <h3>Objetivos específicos</h3>
     <ul>
       <li>Implementar una aplicación web 3D sin dependencias externas que funcione de forma autónoma y privada en red local.</li>
-      <li>Integrar una cartografía de 13 regiones y 24 provincias argentinas con clima procedural determinístico y paisaje sonoro propio.</li>
-      <li>Desarrollar un mapa submarino de puertas con niveles de profundidad y transiciones temporales con vehículos 3D de época.</li>
+      <li>Integrar 13 regiones y 24 provincias argentinas con clima procedural determinístico, horizontes y paisajes sonoros propios.</li>
+      <li>Diseñar un mapa submarino de puertas con nadadora, peces y algas, junto con transiciones temporales en vehículos 3D de época.</li>
+      <li>Habilitar el teléfono de disco en todas las salas (con hasta 9 voces por foto y tono de línea en salas silenciosas).</li>
       <li>Proveer salidas de proyección (pantalla única, 360° 2:1 y multipared de 2 a 8 proyectores) e invitación por QR en vivo.</li>
     </ul>
 
     <h2>4. Memoria conceptual</h2>
     <ol>
-      <li><strong>La fotografía expandida como lugar:</strong> varias fotografías de un mismo sitio comparten una sola sala, ocupando distintos tramos de la vuelta y reconstruyendo un territorio común.</li>
-      <li><strong>Memoria sumergida y díptico rojo/gris:</strong> el mapa submarino de puertas propone bucear en el archivo; el rojo señala recuerdos con voz y el gris los que aún esperan ser contados.</li>
-      <li><strong>Polifonía oral en el teléfono de disco:</strong> marcar distintos números en el teléfono virtual revela que un mismo día puede recordarse de maneras diferentes.</li>
-      <li><strong>Geografía afectiva y clima determinístico:</strong> cada región argentina define cielo, suelo, vegetación, viento, lluvia o niebla con una semilla fija por foto, sin APIs externas.</li>
-      <li><strong>Estética de archivo doméstico (VHS / CRT):</strong> tipografía <code>VT323</code>, OSD <code>PLAY ▶</code>, filtro opcional de televisor de tubo y vehículos de época anclan la experiencia digital en la cultura material cotidiana.</li>
+      <li><strong>La fotografía como refugio habitable:</strong> volver a una foto no es mirarla desde afuera, sino volver a entrar en ella; varias fotos del mismo lugar comparten una misma sala reconstruyendo el espacio afectivo.</li>
+      <li><strong>Bucear en la memoria (la nadadora y el díptico rojo/gris):</strong> la nadadora con vestido de gasa y pelo de hebras que avanza entre peces y algas encarna el movimiento lento de recordar; el rojo señala recuerdos con voz y el gris los que aún esperan ser nombrados.</li>
+      <li><strong>El silencio y la escucha en el teléfono de disco:</strong> descolgar el teléfono en una sala sin relatos y oír solo el tono de línea hace tangible la ausencia y el deseo de conservar la voz de quienes vivieron ese instante.</li>
+      <li><strong>Geografía emocional y clima determinístico:</strong> cada región argentina define cielo, suelo, vegetación, viento, lluvia o niebla con una semilla fija por foto, sin APIs externas.</li>
+      <li><strong>Materialidad doméstica (VHS / CRT):</strong> tipografía <code>VT323</code>, OSD <code>PLAY ▶</code>, modo televisor de tubo y vehículos de época anclan lo digital en la cultura material cotidiana.</li>
     </ol>
 
     <h2>5. Desarrollo del proyecto</h2>
@@ -201,27 +203,28 @@
     </div>
     <ul>
       <li><strong>Servidor local-first (<code>servidor.mjs</code>):</strong> Node.js nativo sin dependencias, persistencia en <code>datos/</code>, streaming de video por rangos HTTP, sincronización en vivo por SSE (<code>/api/vivo</code>) y sala Wi-Fi por QR con HTTPS local vía OpenSSL.</li>
-      <li><strong>Escena 3D y clima (<code>mundo.js</code>, <code>paisaje.js</code>, <code>clima.mjs</code>, <code>regiones.mjs</code>):</strong> Three.js empaquetado localmente, 13 regiones, 24 provincias, clima procedural y vehículos 3D.</li>
-      <li><strong>Mapa submarino (<code>puertas.js</code>, <code>nadadora.glb</code>):</strong> salón bajo el agua con tres niveles de profundidad y puertas fechadas.</li>
-      <li><strong>Voces, importación y proyección (<code>app.js</code>, <code>sonido.js</code>, <code>importar.js</code>):</strong> hasta 9 voces por foto, importador de carpetas de fotos y videos, proyección pantalla/360°/multipared y piloto automático a los 40 segundos.</li>
+      <li><strong>Escena 3D y clima (<code>mundo.js</code>, <code>paisaje.js</code>, <code>clima.mjs</code>, <code>regiones.mjs</code>):</strong> Three.js empaquetado localmente, 13 regiones, 24 provincias, clima procedural, vehículos 3D y convivencia limpia con recuerdos propios (deja un solo ejemplo visible).</li>
+      <li><strong>Mapa submarino (<code>puertas.js</code>, <code>nadadora.glb</code>):</strong> salón bajo el agua con tres niveles de profundidad, puertas fechadas, nadadora seguida por la cámara, peces y algas.</li>
+      <li><strong>Voces, importación y proyección (<code>app.js</code>, <code>sonido.js</code>, <code>importar.js</code>):</strong> teléfono en todas las salas (con tono en silencio y hasta 9 voces por foto), controles que aparecen al acercarse al borde, importador de carpetas/videos y proyección pantalla/360°/multipared.</li>
       <li><strong>Taller procedural (<code>taller/*.py</code>):</strong> scripts de Blender en Python que generan <code>modelos.glb</code>, <code>nadadora.glb</code> y las 5 escenas de ejemplo.</li>
     </ul>
 
     <h2>6. Plan de realización <em>(sin presupuesto)</em></h2>
     <div class="callout">
-      <strong>Estado inicial verificado:</strong> prototipo funcional completo publicado en GitHub (<code>carenchushine/volver</code>), con lanzadores para macOS, Windows y Linux y cero dependencias externas.
+      <strong>Estado inicial verificado:</strong> prototipo funcional completo publicado en GitHub (<code>carenchushine/volver</code>, commit <code>41a31a5</code>), con lanzadores para macOS, Windows y Linux y cero dependencias externas.
     </div>
     <ul>
-      <li><strong>Fases 1 a 4 (completadas):</strong> servidor local-first y seguridad; cartografía regional, clima, vehículos y teléfonos; mapa submarino, estética VHS/CRT e importador de carpetas/videos; empaquetado multiplataforma y dossier académico.</li>
-      <li><strong>Fase 5 (proyección e IA generativa):</strong> integración futura con flujos locales de <strong>ComfyUI</strong> (Módulos 5 y 6) para <em>outpainting</em> 360° de fotos históricas y montaje en sala con proyector, parlantes y participación por QR.</li>
-      <li><strong>Recursos propios:</strong> prototipo operativo, código fuente, scripts de Blender y computadora portátil para operación y proyección.</li>
+      <li><strong>Fases 1 a 4 (completadas):</strong> servidor local-first y seguridad; cartografía regional, clima, vehículos y teléfonos; mapa submarino con nadadora, peces y algas, estética VHS/CRT e importador de carpetas/videos; empaquetado multiplataforma y dossier académico.</li>
+      <li><strong>Fase 5 (profundización futura — pendiente por tiempo acotado):</strong> pulido estético y sonoro de atmósferas, integración con flujos locales de <strong>ComfyUI</strong> (Módulos 5 y 6) para <em>outpainting</em> 360° de fotos históricas, y montaje en sala con proyector, parlantes y participación por QR.</li>
+      <li><strong>Recursos propios:</strong> prototipo operativo, código fuente, scripts de Blender y computadora portátil.</li>
       <li><strong>Necesidades de montaje:</strong> proyector(es) o pantalla de gran formato, audio amplificado, luz controlada y red Wi-Fi local.</li>
     </ul>
 
     <h2>7. Notas y Bibliografía</h2>
     <ul>
+      <li><strong>Nota de alcance:</strong> por el tiempo reducido para esta instancia de entrega no fue posible profundizar en una segunda iteración visual ni integrar aún pipelines locales de IA generativa; la arquitectura queda lista para continuar ese desarrollo.</li>
       <li>Alonso, Rodrigo. <em>Presentación de Proyectos — Guía Tentativa</em>. Image Campus.</li>
-      <li>Ramirez, Rodrigo. <em>IA para Producción Multimedia — Módulos 5 y 6 (ComfyUI y Ecosistema Generativo)</em>. Image Campus, 2026.</li>
+      <li>Ramirez, Rodrigo. <em>IA para Producción Multimedia — Módulos 5 y 6 (Ecosistema Generativo y ComfyUI)</em>. Image Campus, 2026.</li>
       <li>Documentación oficial de Three.js, Blender Python API, Web Audio API, Web Speech API y Node.js.</li>
     </ul>
 
