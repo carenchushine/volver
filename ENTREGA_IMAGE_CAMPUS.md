@@ -6,7 +6,8 @@
 **Autora:** Caren Alegre  
 **Institución:** Image Campus — IA para Producción Multimedia  
 **Año:** 2026  
-**Repositorio:** https://github.com/carenchushine/volver *(commit base `41a31a5`)*  
+**Demo online (sin instalar):** https://carenchushine.github.io/volver/  
+**Repositorio:** https://github.com/carenchushine/volver *(commit `d035e56`)*  
 **Contacto:** alegrecaren@gmail.com  
 
 ![Imagen representativa de Volver — Escena Campo del molino](publico/ejemplos/molino.jpg)
