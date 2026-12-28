@@ -7,7 +7,9 @@ const Q = new URLSearchParams(location.search), PROY = Q.has('proyeccion'), sali
 const mundo = new Mundo($('#lienzo'), PROY ? { salida, pared: num('pared', 1), paredes: num('paredes', 1), arco: num('arco', 360) } : {})
 const calma = matchMedia('(prefers-reduced-motion:reduce)'); mundo.fx = calma.matches ? .2 : 1
 const canal = new BroadcastChannel('volver'); const esGuia = PROY && num('pared', 1) === 1
-let recuerdos = [], sitios = [], sitio = null, local = false, contando = null, viajando = false, dentro = false, ultimaOrden = -1e9, pendientes = [], sonido = true
+let recuerdos = [], sitios = [], sitio = null, local = false, contando = null, viajando = false, dentro = false, ultimaOrden = -1e9, pendientes = [], sonido = true, ambienteSi = true
+// Lugar del ambiente sonoro. Por ahora: ?ambiente=costa para escuchar, o el campo region de la foto (fase 4).
+const AMB_PRUEBA = new URLSearchParams(location.search).get('ambiente'), ambienteDe = s => AMB_PRUEBA || s?.recuerdos.find(r => r.region)?.region || null
 
 // ---------- datos ----------
 const clave = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(), anio = r => +r.fecha.slice(0, 4), verFecha = f => f.split('-').reverse().join('.')
@@ -24,7 +26,7 @@ async function traer() { const d = await pedir('/api/recuerdos'); recuerdos = d.
 const osd = { estado(t) { $('#osd-estado').firstChild.data = t }, fecha(t) { $('#osd-fecha').textContent = t }, lugar(t) { $('#osd-lugar').textContent = t } }
 let ultimoFrente = null
 function rotular(forzar) { if (!sitio || viajando) return; const r = sitio.recuerdos[mundo.frente().i]; if (!r || (!forzar && r === ultimoFrente)) return; ultimoFrente = r; osd.fecha(verFecha(r.fecha)); osd.lugar(r.lugar) }
-function etiquetar() { $('#etiquetas').replaceChildren(...(sitio?.recuerdos || []).map((r, i) => h('button', { onclick: () => descolgar(i), onfocus: () => mundo.mirar(mundo.centro(i)) }, r.relatos.length > 1 ? `Escuchar a ${r.relatos.length} personas` : `Escuchar a ${r.relatos[0].persona}`))) }
+function etiquetar() { if (!PROY) snd.ambiente(ambienteDe(sitio)); $('#etiquetas').replaceChildren(...(sitio?.recuerdos || []).map((r, i) => h('button', { onclick: () => descolgar(i), onfocus: () => mundo.mirar(mundo.centro(i)) }, r.relatos.length > 1 ? `Escuchar a ${r.relatos.length} personas` : `Escuchar a ${r.relatos[0].persona}`))) }
 async function mostrar(s, i = 0) { sitio = s; mundo.golpe(1, .7); await mundo.ponerSitio(s, i); etiquetar(); rotular(true) }
 
 // ---------- viajar ----------
@@ -45,10 +47,10 @@ const frases = t => { const o = []; for (const f of t.replace(/\s+/g, ' ').match
 const subtitulo = t => $('#subtitulo').replaceChildren(...(t ? [h('span', {}, t)] : []))
 // Solo voces instaladas en el equipo: así el texto no sale a ningún servicio de internet
 const vozLocal = () => { const v = (window.speechSynthesis?.getVoices() || []).filter(v => v.localService && v.lang.startsWith('es')); const n = v.find(x => /Diego|Isabela|Paulina|Juan|M[oó]nica|Jorge/.test(x.name) && /AR|UY/.test(x.lang)) || v.find(x => /Paulina|Juan|M[oó]nica|Jorge|Diego/.test(x.name)); if (n) return n; return v.find(x => /AR|UY/.test(x.lang)) || v.find(x => /MX|US|419/.test(x.lang)) || v[0] }
-function callar() { if (!contando) return; contando.vivo = false; contando.audio?.pause(); window.speechSynthesis?.cancel() }
+function callar() { snd.bajar(false); if (!contando) return; contando.vivo = false; contando.audio?.pause(); window.speechSynthesis?.cancel() }
 async function descolgar(i, k = 0, { orden = true } = {}) {
   if (viajando) return; const r = sitio.recuerdos[i]; if (!r) return; callar(); k = Math.min(k, r.relatos.length - 1); const rel = r.relatos[k], yo = contando = { vivo: true, i, k, id: r.id }
-  if (orden) mandar({ tipo: 'telefono', id: r.id, k }); snd.clic(); mundo.descolgar(i); osd.estado('ESCUCHA'); document.body.classList.add('cuenta'); $('#relato').hidden = false; subtitulo('')
+  if (orden) mandar({ tipo: 'telefono', id: r.id, k }); snd.clic(); snd.bajar(true); mundo.descolgar(i); osd.estado('ESCUCHA'); document.body.classList.add('cuenta'); $('#relato').hidden = false; subtitulo('')
   $('#voces').replaceChildren(...r.relatos.map((x, n) => h('button', { ariaPressed: String(n === k), onclick: () => { snd.disco(n + 1); mundo.marcar(n); descolgar(i, n) } }, `${n + 1} ${x.persona}`))); $('#otra-voz').hidden = r.ejemplo || r.relatos.length >= 9
   const callada = PROY ? !esGuia || performance.now() - ultimaOrden < 40000 : false, v = vozLocal(), F = frases(rel.texto || ''), al = !sonido || callada
   $('#fuente').textContent = rel.audio ? 'Voz grabada' : v && !al ? 'Lo lee la computadora' : 'Historia escrita'
@@ -57,7 +59,7 @@ async function descolgar(i, k = 0, { orden = true } = {}) {
   if (rel.audio) { const a = yo.audio = new Audio(rel.audio); snd.porTelefono(a); a.muted = al; const fin = new Promise(ok => { a.onended = ok; a.onerror = ok; a.onpause = ok }); if (F.length) leer(); else subtitulo(rel.persona); await a.play().catch(() => {}); await fin }
   else if (v && !al) for (const f of F) { if (!yo.vivo) return; subtitulo(f); await new Promise(ok => { const u = new SpeechSynthesisUtterance(f); u.voice = v; u.lang = v.lang; u.rate = .95; const lim = setTimeout(ok, 3500 + f.length * 110); u.onend = u.onerror = () => { clearTimeout(lim); ok() }; speechSynthesis.speak(u); yo.u = u }) }
   else await leer()
-  if (yo.vivo) { yo.termino = true; yo.listo?.() }
+  if (yo.vivo) { yo.termino = true; yo.listo?.(); snd.bajar(false) }
 }
 const terminaDeContar = () => new Promise(ok => { const c = contando; if (!c || c.termino) return ok(); c.listo = ok; const t = setInterval(() => { if (!c.vivo) { clearInterval(t); ok() } }, 200) })
 function colgar(orden = true) { if (!contando) return; if (orden) mandar({ tipo: 'colgar' }); callar(); contando = null; snd.clic(); mundo.colgar(); subtitulo(''); $('#relato').hidden = true; document.body.classList.remove('cuenta'); osd.estado('PLAY') }
@@ -129,6 +131,7 @@ function indice() {
 }
 $('#b-viajar').onclick = () => { indice(); abrir($('#d-viajar')) }
 $('#b-sonido').onclick = e => { sonido = !sonido; snd.silencio(!sonido); if (!sonido) speechSynthesis?.cancel(); e.target.textContent = 'Sonido: ' + (sonido ? 'sí' : 'no'); e.target.ariaPressed = String(sonido) }
+$('#b-ambiente').onclick = e => { ambienteSi = !ambienteSi; snd.ambienteSonido(ambienteSi); e.target.textContent = 'Ambiente: ' + (ambienteSi ? 'sí' : 'no'); e.target.ariaPressed = String(ambienteSi) }
 // relato (texto o voz), compartido por los dos formularios
 function campoRelato(caja) {
   caja.append($('#t-relato').content.cloneNode(true)); const b = $('.g-voz', caja), est = $('.g-estado', caja), au = $('audio', caja); let rec, audio = null, t0, reloj

@@ -92,6 +92,15 @@ export class Mundo {
     const T = Uint8ClampedArray.from({ length: 256 }, (_, v) => (v - lo) * 255 / (hi - lo)); for (let i = 0; i < a.length; i += 4) { a[i] = T[a[i]]; a[i + 1] = T[a[i + 1]]; a[i + 2] = T[a[i + 2]] }
     x.putImageData(d, 0, 0); if (this.fotos.size > 14) this.fotos.delete(this.fotos.keys().next().value); this.fotos.set(url, c); return c
   }
+  // Tamaño de la foto en el muro según su forma: vertical, cuadrada, horizontal o panorámica. Cada una ocupa el alto que le corresponde y conserva su proporción real. Una 360 con proporción 2:1 cubre todo el muro; una que no es 2:1 se trata como foto normal.
+  #encuadre(asp, es360, z) {
+    if (es360 && Math.abs(asp - 2) < .08) return { ah: 360, av: 180 }
+    let ah, av
+    if (asp < .8) { av = 106; ah = av * asp } else if (asp < 1.25) { av = 96; ah = av * asp } else if (asp < 2.6) { ah = Math.min(asp * 80, 300); av = ah / asp } else { ah = Math.min(asp * 62, 340); av = ah / asp }
+    if (av > 112) { av = 112; ah = av * asp }
+    if (ah > z) { av *= z / ah; ah = z }
+    return { ah, av }
+  }
   async ponerSitio(sitio, indice = 0) {
     const turno = this.turno = (this.turno || 0) + 1
     const ims = await Promise.all(sitio.recuerdos.map(r => this.#imagen(r.foto).catch(() => null))); if (turno !== this.turno) return
@@ -99,7 +108,7 @@ export class Mundo {
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, W, H); const zonas = []
     ims.forEach((im, i) => {
       if (!im) return; const asp = im.width / im.height, z = 360 / n; let ah, av
-      if (sitio.recuerdos[i].es360) { ah = 360; av = 180 } else { ah = Math.min(asp > 2.6 ? asp * 62 : asp * 86, 340); av = ah / asp; if (av > 112) { av = 112; ah = av * asp } if (ah > z) { av *= z / ah; ah = z } }
+      ({ ah, av } = this.#encuadre(asp, sitio.recuerdos[i].es360, z))
       const zw = Math.round(W / n), pw = ah / 360 * W, ph = av / 180 * H, cy = sitio.recuerdos[i].es360 ? H / 2 : H * .485, y0 = cy - ph / 2
       const t = document.createElement('canvas'); t.width = zw; t.height = Math.ceil(ph); const q = t.getContext('2d'); const mini = document.createElement('canvas'); mini.width = 200; mini.height = 200 / asp; mini.getContext('2d').drawImage(im, 0, 0, mini.width, mini.height); q.imageSmoothingQuality = 'high'
       const K = Math.ceil(zw / pw / 2 + .5)

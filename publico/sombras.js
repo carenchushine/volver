@@ -118,6 +118,6 @@ void main(){ vec2 u=vUv; float t=floor(uT*mix(8.,18.,uFx)); vec2 px=vec2(u.x*uRe
   c*=1.-.045*step(.5,fract(px.y*.5))-.02;
   float raya=step(.9986,hash(vec2(floor(px.y*.7),t+11.)))*step(hash(vec2(t,4.)),u.x)*step(u.x,hash(vec2(t,4.))+.10); c+=raya*.6*uFx;
   float ray2=(1.-smoothstep(0.,.0012,abs(vUv.x-hash(vec2(floor(uT*.7),2.)))))*step(.72,hash(vec2(floor(uT*.7),5.)))*.16; c+=ray2*uFx;
-  float n=hash(floor(px*vec2(.7,1.))+t*3.3); vec3 nieve=mix(vec3(.10,.10,.20),vec3(.72,.76,.98),n*n*1.15); nieve*=.75+.5*smoothstep(.2,.0,abs(vUv.x-fract(uT*.6))); c=mix(c,nieve,uNieve);
+  float n=hash(floor(px*vec2(.7,1.))+t*3.3); vec3 nieve=mix(vec3(.10,.10,.20),vec3(.72,.76,.98),n*n*1.15); nieve*=.75+.5*smoothstep(.2,.0,abs(vUv.x-fract(uT*.6))); c=mix(c,nieve,uNieve*.42);
   float bl=smoothstep(uBlanco*.75-.08,uBlanco*.75-.14,abs(vUv.y-.5))*step(.01,uBlanco); c=mix(c,vec3(1.,.995,.98),bl);
   vec2 q=vUv-.5; c*=1.-uVin*dot(q,q)*.62; c=max(c,vec3(.062,.058,.072)+.022*(hash(px+t)-.5)); gl_FragColor=vec4(c,1.); }`
