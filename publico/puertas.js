@@ -32,12 +32,47 @@ const pintada = texto => {
 // Luz cálida de adentro: más viva al centro, se apaga hacia el marco
 const resplandor = () => { const c = document.createElement('canvas'); c.width = 128; c.height = 234; const x = c.getContext('2d'), g = x.createRadialGradient(64, 130, 8, 64, 120, 140); g.addColorStop(0, '#ffffff'); g.addColorStop(.45, '#b9a58e'); g.addColorStop(1, '#3a2a22'); x.fillStyle = g; x.fillRect(0, 0, 128, 234); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
 const burbuja = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 4, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,.15)'); g.addColorStop(.7, 'rgba(255,255,255,.5)'); g.addColorStop(.85, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) }
-// Luz de agua sobre la piel: un borde celeste por detrás y un tono cálido de relleno, para que la figura se recorte
-const conBorde = m => {
-  m.color.setScalar(m.color.r * .3 + m.color.g * .59 + m.color.b * .11)   // quien visita no tiene color propio
-  m.emissive = m.color.clone(); m.emissiveIntensity = m.name === 'pelo' ? .1 : .5   // figura incandescente, como en la cinta
-  const fuerza = m.name === 'pelo' ? '.2' : '.85'; if (m.name === 'pelo') m.roughness = .65; m.customProgramCacheKey = () => 'borde' + fuerza
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float borde = pow(1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.), 2.6); totalEmissiveRadiance += vec3(.28,.72,.95) * borde * ' + fuerza + '; }') }
+// Piel mojada: tonos neutros, luz de agua que le corre por encima y contorno rojo de un lado, blanco del otro
+const PIELES = { piel: [0xaeb3ba, .42, .1], malla: [0x0e1013, .22, 0], vivo: [0xd9dde2, .3, .12], pelo: [0x08080a, .95, 0], labio: [0x55585f, .3, 0], oscuro: [0x08080a, .5, 0], aleta: [0x23272e, .25, .04] }
+const vestir = (viejo, uT) => {
+  const [color, rugoso, brillo] = PIELES[viejo.name] || PIELES.piel
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: rugoso, clearcoat: viejo.name === 'pelo' ? 0 : .7, clearcoatRoughness: .25, emissive: color, emissiveIntensity: brillo, side: viejo.name === 'pelo' || viejo.name === 'aleta' ? THREE.DoubleSide : THREE.FrontSide, transparent: viejo.name === 'aleta', opacity: viejo.name === 'aleta' ? .82 : 1 })
+  m.name = viejo.name; if (m.name === 'pelo') return m; m.customProgramCacheKey = () => 'mojada'
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uT = uT
+    sh.vertexShader = 'varying vec3 vMundo;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.)).xyz;')
+    sh.fragmentShader = 'uniform float uT; varying vec3 vMundo;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec3 nn = normalize(normal); float borde = pow(1. - clamp(dot(nn, normalize(vViewPosition)), 0., 1.), 2.2);
+  vec2 q = vMundo.xz * 9. + vMundo.y * 4.; float a = abs(sin(q.x + sin(q.y * 1.3 + uT * 1.4)) + sin(q.y * 1.1 + sin(q.x * .9 - uT * 1.1))) * .5;
+  totalEmissiveRadiance += vec3(.55) * pow(max(0., 1. - a), 5.) * clamp(nn.y + .5, 0., 1.) * (.25 + diffuseColor.r);
+  totalEmissiveRadiance += (nn.x < 0. ? vec3(.95, .05, .02) : vec3(.62, .66, .74)) * borde * 1.15; }`)
+  }
+  return m
+}
+// Vestido de gasa: cae desde la cintura, ondea más cuanto más abajo y termina en jirones
+const vestido = uT => new THREE.Mesh(new THREE.CylinderGeometry(.105, .34, .86, 48, 24, true).translate(0, -.34, 0), new THREE.ShaderMaterial({
+  uniforms: { uT }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: 'uniform float uT; varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; float k = 1. - uv.y, a = uv.x * 6.2831853; vec3 p = position; float ola = sin(uT * 2.6 + a * 3. + k * 7.) * .09 + sin(uT * 1.7 - a * 5. + k * 11.) * .05; p.xz *= 1. + ola * k * 2.4; p.x += sin(uT * 1.3 + k * 4.) * .09 * k * k; p.z += sin(uT * 1.1 + k * 3.) * .07 * k * k; vec4 m = modelViewMatrix * vec4(p, 1.); vV = -m.xyz; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * m; }',
+  fragmentShader: 'uniform float uT; varying vec2 vUv; varying vec3 vN, vV; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main(){ float k = 1. - vUv.y; float jiron = .78 + .2 * h(vec2(floor(vUv.x * 38.), 1.)) + .05 * sin(vUv.x * 160.); if (k > jiron) discard; float borde = pow(1. - abs(dot(normalize(vN), normalize(vV))), 1.6); float pliegue = .5 + .5 * sin(vUv.x * 100. + sin(k * 8. + uT) * 2.); vec3 c = vec3(.24, .26, .3) + .34 * pliegue; c = mix(c, vN.x < 0. ? vec3(1., .08, .03) : vec3(.95, .97, 1.), borde); c *= .9 + .2 * h(floor(vUv * vec2(260., 180.))); gl_FragColor = vec4(c, mix(.56, .24, k) + borde * .28); }' }))
+// Melena de mechones finos: nacen en la coronilla, peinan el cráneo hacia atrás y después flotan
+const melena = uT => {
+  const R = Math.random, C = V(0, .196, -.012), E = V(.103, .108, .112), pos = [], dato = [], idx = [], TRAMOS = 18
+  const afuera = (p, k) => { const d = p.clone().sub(C).divide(E), l = d.length(); if (l < k) p.copy(d.multiplyScalar(k / (l || 1)).multiply(E).add(C)); return p }
+  for (let n = 0; n < 620; n++) {
+    let d; do d = V(R() * 2 - 1, R() * 1.35 - .35, R() * 2 - 1).normalize(); while (d.z > (d.y > .72 ? .55 : .12))   // deja la cara libre
+    const raya = d.x < -.12 ? -1 : 1, p = afuera(d.clone().multiply(E).add(C), 1.02), largo = .42 + R() * .34, capa = 1.03 + R() * .14, tono = R(), fase = R() * 7, ancho = .0035 + R() * .0045
+    const dir = V(raya * (.25 + R() * .45), -.35, -1).normalize(), puntos = [p.clone()]
+    for (let i = 1; i <= TRAMOS; i++) { const u = i / TRAMOS; dir.lerp(V(raya * .06 + d.x * .12, -1, -.22 - R() * .05), .2).normalize(); p.addScaledVector(dir, largo / TRAMOS); afuera(p, capa + u * .2); if (p.y < .03) p.z = Math.min(p.z, -.085 - u * .04); puntos.push(p.clone()) }
+    const base = pos.length / 3
+    puntos.forEach((q, i) => { const u = i / TRAMOS, t = puntos[Math.min(TRAMOS, i + 1)].clone().sub(puntos[Math.max(0, i - 1)]).normalize(), lado = t.cross(q.clone().sub(C).normalize()).normalize().multiplyScalar(ancho * (1 - u * u * .85))
+      for (const k of [-1, 1]) { pos.push(q.x + lado.x * k, q.y + lado.y * k, q.z + lado.z * k); dato.push(u, tono, fase) } })
+    for (let i = 0; i < TRAMOS; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('dato', new THREE.Float32BufferAttribute(dato, 3)); g.setIndex(idx)
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT }, side: THREE.DoubleSide,
+    vertexShader: 'uniform float uT; attribute vec3 dato; varying vec3 vD; void main(){ vD = dato; float u = dato.x, k = u * u; vec3 p = position; p.x += sin(uT * 1.5 + u * 5. + dato.z * .35 + p.x * 14.) * .075 * k; p.z += (sin(uT * 1.15 + u * 4. + dato.z * .25) * .06 - .07) * k; p.y += sin(uT * 1.3 + dato.z) * .025 * k; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+    fragmentShader: 'varying vec3 vD; void main(){ float brillo = exp(-pow((vD.x - .14) * 9., 2.)) + .45 * exp(-pow((vD.x - .55) * 6., 2.)); vec3 c = vec3(.035, .033, .038) + .07 * vD.y + brillo * vec3(.2, .2, .23) * (.35 + .65 * vD.y); gl_FragColor = vec4(c, 1.); }' }))
+  m.frustumCulled = false; return m
 }
 const arco = (ancho, alto) => { const s = new THREE.Shape(), r = ancho / 2; s.moveTo(-r, 0); s.lineTo(-r, alto); s.absarc(0, alto, r, PI, 0, true); s.lineTo(r, 0); s.lineTo(-r, 0); return s }
 
@@ -67,6 +102,15 @@ void main(){ vec2 c=vUv*2.-1.; c*=1.+vec2(.022,.032)*c.yx*c.yx*uTubo; vec2 u=c*.
   vec2 q=u-.5; o*=1.-dot(q,q)*.85*uTubo;
   gl_FragColor=vec4(max(o,vec3(.05,.045,.062))*(1.-uOscuro),1.); }`
 
+// Peces que cruzan por los costados y por arriba, lejos de las puertas y de la nadadora; algas en las orillas
+const ondular = (m, uT, codigo, clave) => { m.customProgramCacheKey = () => clave; m.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + codigo) }; return m }
+const formaPez = () => {
+  const cuerpo = new THREE.SphereGeometry(.5, 12, 8).scale(.22, .34, 1).toNonIndexed(), cola = new THREE.BufferGeometry(), aleta = [0, 0, -.45, 0, .2, -.78, 0, -.2, -.78, 0, .15, .1, 0, .32, -.18, 0, .13, -.22]
+  cola.setAttribute('position', new THREE.Float32BufferAttribute(aleta, 3)); cola.computeVertexNormals(); cola.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2))
+  const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.Float32BufferAttribute([...cuerpo.attributes[k].array, ...cola.attributes[k].array], 3)); return g
+}
+const formaAlga = () => { const g = new THREE.PlaneGeometry(.24, 1, 2, 10).translate(0, .5, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y * .85) * (1 + .35 * Math.sin(y * 17))) } g.computeVertexNormals(); return g }
+
 // Tres alturas: cuanto más atrás en el tiempo, más hondo
 export const NIVELES = [-8, 0, 8]
 // Mugre para piedra y madera: manchas, chorreaduras y picaduras
@@ -84,14 +128,18 @@ export class MapaPuertas {
     this.camara = new THREE.PerspectiveCamera(56, 1, .1, 220); this.mira = V(0, 2, -6); this.camara.position.set(0, 4, 9)
     this.cielo = new THREE.HemisphereLight(0x9fd4f0, 0x0a0710, .9); this.sol = new THREE.DirectionalLight(0xdff0ff, 1.3); this.sol.position.set(-4, 14, 3); e.add(this.cielo, this.sol)
     this.contra = new THREE.PointLight(0xeef1f8, 16, 12, 1.6); e.add(this.contra)                 // recorta la silueta de la nadadora
+    this.clave = new THREE.PointLight(0xffffff, 17, 7, 1.8); e.add(this.clave)                     // y esta la ilumina de frente a la cámara
     this.luces = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffb56b, 0, 14, 1.5); e.add(l); return l })  // acompañan a las puertas cercanas
     this.uT = { value: 0 }; this.uNiebla = { value: new THREE.Color(0x05141f) }; this.uDens = { value: .036 }; this.uSol = { value: 1 }; this.nivel = 1; this.mugre = mugre(); this.grupo = new THREE.Group(); this.arquitectura = new THREE.Group(); e.add(this.grupo, this.arquitectura)
     this.#agua(); this.#post()
     this.nadadora = new THREE.Group(); this.cuerpo = new THREE.Group(); this.nadadora.add(this.cuerpo); this.nadadora.position.set(0, 2.2, 1); this.nadadora.rotation.y = PI; e.add(this.nadadora)
     this.huesos = {}; this.pelo = []; this.listo = new GLTFLoader().loadAsync('/nadadora.glb').then(g => {
-      g.scene.scale.setScalar(1.28); g.scene.position.y = -.2; this.cuerpo.add(g.scene); const vistos = new Set()
+      g.scene.scale.setScalar(1.34); g.scene.position.y = -.2; this.cuerpo.add(g.scene); const ropa = new Map()
       g.scene.traverse(o => { if (/^(cabeza|brazo|antebrazo|pierna|canilla)[ID]?$/.test(o.name)) this.huesos[o.name] = o; const m = /^pelo(\d)_(\d)$/.exec(o.name); if (m) this.pelo.push({ o, k: +m[1], t: +m[2] })
-        if (o.isMesh && !vistos.has(o.material)) { vistos.add(o.material); conBorde(o.material) } }) })
+        if (o.isMesh) { if (!ropa.has(o.material)) ropa.set(o.material, vestir(o.material, this.uT)); o.material = ropa.get(o.material) } })
+      g.scene.getObjectByName('cadera')?.add(vestido(this.uT))
+      for (const p of this.pelo) if (!p.t) p.o.visible = false   // los mechones gruesos del modelo se cambian por hebras
+      this.huesos.cabeza?.add(melena(this.uT)) })
     this.fase = 0; this.vel = V(); this.meta = V(0, 2.2, 1); this.viaje = null; this.puertas = []; this.teclas = new Set()
     this.#controles()
   }
@@ -144,9 +192,44 @@ export class MapaPuertas {
     // díptico: un muro rojo a un lado y uno gris al otro, sucios los dos
     const largo = -this.fondo + 80, sucio = this.mugre.clone(); sucio.repeat.set(largo / 9, 3); sucio.needsUpdate = true
     for (const [lado, color] of [[-1, 0xb0180c], [1, 0x5c5e66]]) poner(new THREE.PlaneGeometry(largo, 40).rotateY(-lado * PI / 2), new THREE.MeshBasicMaterial({ map: sucio, color }), lado * 11.6, 3, this.fondo / 2)
+    this.#vida(poner)
     const z = this.fondo - 26
     const brillo = poner(new THREE.CircleGeometry(5.5, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, .62, .8), fog: false, transparent: true, opacity: .35 }), 0, 5, z)
     for (const r of [6.4, 7.6]) poner(new THREE.TorusGeometry(r, .12, 8, 64), new THREE.MeshBasicMaterial({ color: 0x2f6f88, fog: false, transparent: true, opacity: .5 }), 0, 5, z)
+  }
+
+  #vida(poner) {
+    const R = Math.random, o = new THREE.Object3D(), color = new THREE.Color(), largo = -this.fondo + 30
+    // cardúmenes: cada uno recorre su carril, pegado a una pared o por encima de los dinteles
+    this.cardumenes = []
+    for (const nivel of NIVELES) for (let c = 0; c < 4; c++) {
+      const alto = c > 1, lado = c % 2 ? 1 : -1
+      this.cardumenes.push({ x: lado * (alto ? .8 + R() * 3.4 : 6.2 + R() * 1.2), y: nivel + (alto ? 5 + R() * 1.2 : 1 + R() * 3.4), z: R() * largo, v: (.5 + R() * .9) * (R() > .5 ? 1 : -1), peces: Array.from({ length: alto ? 7 : 11 }, () => ({ dx: (R() - .5) * 1.3, dy: (R() - .5) * .9, dz: (R() - .5) * 3, s: .5 + R() * .45, f: R() * 7 })) })
+    }
+    const cuantos = this.cardumenes.reduce((n, c) => n + c.peces.length, 0)
+    this.peces = poner(formaPez(), ondular(new THREE.MeshStandardMaterial({ color: 0xaab0b8, roughness: .35, metalness: .55, side: THREE.DoubleSide, emissive: 0x6a6e76 }), this.uT, 'transformed.x += sin(position.z * 5. - uT * 9. + float(gl_InstanceID)) * .16 * (.3 - position.z);', 'pez'), 0, 0, 0)
+    this.peces.removeFromParent(); this.peces = new THREE.InstancedMesh(this.peces.geometry, this.peces.material, cuantos); this.peces.frustumCulled = false; this.arquitectura.add(this.peces)
+    this.#nadarPeces(0)
+    // algas: matas al pie de las columnas y sobre las vigas de cada piso; rojas de un lado, grises del otro
+    const hoja = formaAlga(), mata = ondular(new THREE.MeshStandardMaterial({ roughness: .9, side: THREE.DoubleSide, map: this.mugre, emissive: 0x2a2a2e }), this.uT, 'vec4 base = instanceMatrix[3]; float k = position.y * position.y; transformed.x += sin(uT * 1.2 + base.x * 3. + base.z + position.y * 3.) * .55 * k; transformed.z += cos(uT * .9 + base.z * 2. + position.y * 2.) * .22 * k;', 'alga')
+    const pisos = [-8.2, -.5, 7.5], total = Math.ceil(largo / 3.4) * 2 * pisos.length * 9 + this.puertas.length * 14, algas = new THREE.InstancedMesh(hoja, mata, total); let n = 0
+    for (const y of pisos) for (const lado of [-1, 1]) for (let z = 2; z > 2 - largo && n + 9 <= total; z -= 3.4) {
+      const cx = lado * (7 + R() * 2.2), cz = z + (R() - .5) * 2, alto = .8 + R() * 2.6
+      for (let h = 0; h < 9; h++, n++) { o.position.set(cx + (R() - .5) * 1.1, y, cz + (R() - .5) * 1.1); o.rotation.set((R() - .5) * .35, R() * PI, (R() - .5) * .4); o.scale.set(.6 + R(), alto * (.45 + R() * .7), 1); o.updateMatrix(); algas.setMatrixAt(n, o.matrix); algas.setColorAt(n, color.set(lado < 0 ? 0x9a2418 : 0x5b6a62).multiplyScalar(.6 + R() * .7)) }
+    }
+    for (const p of this.puertas) for (const lado of [-1, 1]) for (let h = 0; h < 7; h++, n++) {
+      o.position.copy(p.g.localToWorld(V(lado * (2.15 + R() * .55), -.45, .2 + R() * 1.1))); o.rotation.set((R() - .5) * .4, R() * PI, lado * -R() * .35); o.scale.set(.7 + R() * .7, .5 + R() * 1.1, 1); o.updateMatrix(); algas.setMatrixAt(n, o.matrix); algas.setColorAt(n, color.set(p.voz ? 0xb02c1c : 0x74827a).multiplyScalar(.7 + R() * .6)) }
+    algas.count = n; algas.frustumCulled = false; this.arquitectura.add(algas)
+  }
+
+  #nadarPeces(dt) {
+    if (!this.peces) return
+    const o = this.molde ||= new THREE.Object3D(), largo = -this.fondo + 30, t = this.uT.value; let n = 0
+    for (const c of this.cardumenes) {
+      c.z = (((c.z + c.v * dt) % largo) + largo) % largo
+      for (const p of c.peces) { o.position.set(c.x + p.dx + Math.sin(t * .7 + p.f) * .25, c.y + p.dy + Math.sin(t * 1.3 + p.f) * .14, 6 - c.z + p.dz); o.rotation.set(Math.sin(t * 1.3 + p.f) * -.08, (c.v > 0 ? PI : 0) + Math.cos(t * .7 + p.f) * .18, 0); o.scale.setScalar(p.s); o.updateMatrix(); this.peces.setMatrixAt(n++, o.matrix) }
+    }
+    this.peces.instanceMatrix.needsUpdate = true
   }
 
   #puerta(s, i, orden) {
@@ -267,8 +350,10 @@ export class MapaPuertas {
   ir(id) {
     const p = this.puertas.find(x => x.id === id); if (!p || this.viaje) return
     this.ultima = id; this.nivel = p.nivel; this.alNivel?.(this.nivel); const a = this.nadadora.position.clone(), fin = p.frente.clone(), largo = a.distanceTo(fin)
-    const puntos = [a, a.clone().lerp(fin, .3).add(V(-p.lado * 1.6, 1.3, 0)), a.clone().lerp(fin, .72).add(V(-p.lado * 1.1, .5, 0)), p.g.localToWorld(V(0, 1.85, 4.6)), fin]
-    this.viaje = { p, curva: new THREE.CatmullRomCurve3(puntos, false, 'centripetal'), t: 0, dura: clamp(largo / 5.5, 2.8, 6), fase: 'nada' }
+    // si la puerta está cerca, primero toma distancia por el medio de la nave
+    const cerca = largo < 11, puntos = cerca ? [a, V(p.lado * -1.4, mezcla(a.y, fin.y, .3) + 1.2, fin.z + 8.5), V(p.lado * -1.8, fin.y + .9, fin.z + 4.5), p.g.localToWorld(V(0, 1.85, 4.6)), fin]
+      : [a, a.clone().lerp(fin, .3).add(V(-p.lado * 1.6, 1.3, 0)), a.clone().lerp(fin, .72).add(V(-p.lado * 1.1, .5, 0)), p.g.localToWorld(V(0, 1.85, 4.6)), fin]
+    this.viaje = { p, curva: new THREE.CatmullRomCurve3(puntos, false, 'centripetal'), t: 0, dura: clamp(largo / 4.2, 4.5, 8), fase: 'nada' }
     this.alNadar?.(true); this.alCerca?.(null)
   }
 
@@ -294,7 +379,7 @@ export class MapaPuertas {
     if (H.cabeza) { H.cabeza.rotation.x = -1 * suave(k * 1.25); H.cabeza.rotation.y = Math.sin(f) * .32 * k }
     // el pelo flota: se abre y ondea quieta, y se estira hacia atrás al nadar
     const t = this.uT.value
-    for (const p of this.pelo) { p.o.rotation.x = mezcla((p.t ? .24 : .5) + Math.sin(t * 1.5 + p.k * 1.3 + p.t * 1.1) * .2, (p.t ? .04 : .22) + Math.sin(t * 7 - p.t * 1.4 + p.k) * .13, k); p.o.rotation.z = Math.sin(t * 1.1 + p.k * .7 + p.t) * mezcla(.08, .04, k) + (p.t ? 0 : (p.k === 0 || p.k === 3 ? -.05 : p.k === 1 ? 0 : .05)) }
+    for (const p of this.pelo) { p.o.rotation.x = mezcla((p.t ? .24 : .5) + Math.sin(t * 1.5 + p.k * 1.3 + p.t * 1.1) * .2, (p.t ? .03 : .2) + Math.sin(t * 7 - p.t * 1.4 + p.k) * .11, k); p.o.rotation.z = Math.sin(t * 1.1 + p.k * .7 + p.t) * mezcla(.08, .04, k) + (p.t ? 0 : (p.k === 0 || p.k === 3 ? -.05 : p.k === 1 ? 0 : .05)) }
   }
   // La nadadora se orienta hacia donde va, con peso: gira despacio y se ladea en las curvas
   #orientar(dir, dt, k) {
@@ -326,8 +411,8 @@ export class MapaPuertas {
       v.t += dt; const u = suave(v.t / v.dura); v.curva.getPointAt(u, N.position)
       this.#orientar(u < .93 ? v.curva.getTangentAt(Math.min(1, u + .04)) : v.p.dentro.clone().sub(N.position).setY(0).normalize(), dt, 6)
       // tres planos encadenados: de costado, por detrás y, al llegar, por encima del hombro
-      const lat = V(-v.p.lado * mezcla(4.2, 1.6, u), mezcla(.5, 1.4, u), mezcla(3.4, 4.8, Math.sin(u * PI)))
-      camara.copy(N.position).add(lat); mira.copy(N.position).lerp(v.p.dentro, suave((u - .45) / .55) * .65); mira.y += .35; kc = 2.6; km = 5; fov += Math.sin(u * PI) * 7
+      const lat = V(-v.p.lado * mezcla(1.9, 1.1, u), mezcla(.7, 1.2, u), mezcla(3.3, 3.9, Math.sin(u * PI)))
+      camara.copy(N.position).add(lat); mira.copy(N.position).lerp(v.p.dentro, suave((u - .45) / .55) * .65); mira.y += .35; kc = 6; km = 9; fov += Math.sin(u * PI) * 5
       if (v.t >= v.dura) { v.fase = 'abre'; v.t = 0; this.alNadar?.(false); this.alAbrir?.() }
     } else {
       this.#orientar(v.p.dentro.clone().sub(N.position).setY(0).normalize(), dt, 3)
@@ -345,7 +430,7 @@ export class MapaPuertas {
     C.rotateZ(Math.sin(t * .31) * .006 - this.vel.x * .003)                         // la cámara flota
     C.fov = mezcla(C.fov, fov, acerca(3, dt)); C.updateProjectionMatrix()
     const rapidez = N.position.distanceTo(antes) / Math.max(dt, 1e-4); this.#mover(dt, rapidez)
-    this.contra.position.copy(N.position).add(V(.8, 1.4, -1.8))
+    this.contra.position.copy(N.position).add(V(.8, 1.4, -1.8)); this.clave.position.copy(C.position).lerp(N.position, .62).add(V(-.9, .9, 0))
     // las puertas cercanas se encienden
     const orden = [...this.puertas].sort((a, b) => a.frente.distanceToSquared(N.position) - b.frente.distanceToSquared(N.position))
     this.luces.forEach((l, i) => { const p = orden[i]; if (!p) return void (l.intensity = 0); l.position.copy(p.g.localToWorld(V(0, 2.2, 1.1))); l.color.copy(p.tono); l.intensity = 9 + p.cerca * 8 + p.bisagra.rotation.y * 5 })
@@ -357,6 +442,7 @@ export class MapaPuertas {
       p.derrame.material.uniforms.uK.value = .16 + p.cerca * .22 + abierta * .6
       p.chapa.material.color.setScalar(.75 + p.cerca * .25)
     }
+    this.#nadarPeces(dt)
     // burbujas que deja al nadar
     const est = this.estela.userData, pos = this.estela.geometry.attributes.position
     est.resto += dt * Math.min(rapidez, 8) * 9

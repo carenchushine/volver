@@ -38,7 +38,7 @@ function agrupar() {
 }
 const sitioDe = id => sitios.find(s => s.recuerdos.some(r => r.id === id)), firma = s => s && s.clave + s.recuerdos.map(r => r.id).join()
 async function pedir(u, m = 'GET', d) { let r; try { r = await fetch(u, { method: m, headers: d ? { 'Content-Type': 'application/json' } : {}, body: d && JSON.stringify(d) }) } catch { throw new Error('No hay conexión con la sala. Comprueba que Volver siga abierto en la computadora.') } const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo completar. Vuelve a intentarlo.'); return j }
-async function traer() { const d = await pedir('/api/recuerdos'); recuerdos = d.recuerdos; local = d.local; agrupar(); document.body.classList.toggle('es-local', local); $('#b-invitar').hidden = !local; $('#b-proyectar').hidden = !local || matchMedia('(pointer:coarse) and (max-width:760px)').matches }
+async function traer() { const d = await pedir('/api/recuerdos'); recuerdos = d.recuerdos.some(r => !r.ejemplo) ? d.recuerdos.filter(r => !r.ejemplo || r.id === 'ej-ruta') : d.recuerdos; local = d.local; agrupar(); document.body.classList.toggle('es-local', local); $('#b-invitar').hidden = !local; $('#b-proyectar').hidden = !local || matchMedia('(pointer:coarse) and (max-width:760px)').matches }
 
 // ---------- rótulos ----------
 const osd = { estado(t) { $('#osd-estado').firstChild.data = t }, fecha(t) { $('#osd-fecha').textContent = t }, lugar(t) { $('#osd-lugar').textContent = t } }
@@ -143,9 +143,9 @@ const frases = t => { const o = []; for (const f of t.replace(/\s+/g, ' ').match
 const subtitulo = t => $('#subtitulo').replaceChildren(...(t ? [h('span', {}, t)] : []))
 // Solo voces instaladas en el equipo: así el texto no sale a ningún servicio de internet
 const vozLocal = () => { const v = (window.speechSynthesis?.getVoices() || []).filter(v => v.localService && v.lang.startsWith('es')); const n = v.find(x => /Diego|Isabela|Paulina|Juan|M[oó]nica|Jorge/.test(x.name) && /AR|UY/.test(x.lang)) || v.find(x => /Paulina|Juan|M[oó]nica|Jorge|Diego/.test(x.name)); if (n) return n; return v.find(x => /AR|UY/.test(x.lang)) || v.find(x => /MX|US|419/.test(x.lang)) || v[0] }
-function callar() { snd.bajar(false); if (!contando) return; contando.vivo = false; contando.audio?.pause(); window.speechSynthesis?.cancel() }
+function callar() { snd.bajar(false); snd.tono(false); if (!contando) return; contando.vivo = false; contando.audio?.pause(); window.speechSynthesis?.cancel() }
 async function descolgar(i, k = 0, { orden = true } = {}) {
-  if (viajando) return; const r = sitio.recuerdos[i]; if (!r) return; callar(); if (!r.relatos.length) { if (orden && !PROY) { vozPara = r.id; fV.reset(); rV.limpiar(); $('.error', dV).textContent = ''; abrir(dV) } return } vid.pause(); k = Math.min(k, r.relatos.length - 1); const rel = r.relatos[k], yo = contando = { vivo: true, i, k, id: r.id }
+  if (viajando) return; const r = sitio.recuerdos[i]; if (!r) return; callar(); if (!r.relatos.length) return levantar(i, r, orden); vid.pause(); $('#fuente').hidden = false; $('#otra-voz').textContent = 'Sumar otra voz'; k = Math.min(k, r.relatos.length - 1); const rel = r.relatos[k], yo = contando = { vivo: true, i, k, id: r.id }
   if (orden) mandar({ tipo: 'telefono', id: r.id, k }); snd.clic(); snd.bajar(true); mundo.descolgar(i); osd.estado('ESCUCHA'); document.body.classList.add('cuenta'); $('#relato').hidden = false; subtitulo('')
   $('#voces').replaceChildren(...r.relatos.map((x, n) => h('button', { ariaPressed: String(n === k), onclick: () => { snd.disco(n + 1); mundo.marcar(n); descolgar(i, n) } }, `${n + 1} ${x.persona}`))); $('#otra-voz').hidden = r.ejemplo || r.relatos.length >= 9
   const callada = PROY ? !esGuia || performance.now() - ultimaOrden < 40000 : false, v = vozLocal(), F = frases(rel.texto || ''), al = !sonido || callada
@@ -156,6 +156,12 @@ async function descolgar(i, k = 0, { orden = true } = {}) {
   else if (v && !al) for (const f of F) { if (!yo.vivo) return; subtitulo(f); await new Promise(ok => { const u = new SpeechSynthesisUtterance(f); u.voice = v; u.lang = v.lang; u.rate = .95; const lim = setTimeout(ok, 3500 + f.length * 110); u.onend = u.onerror = () => { clearTimeout(lim); ok() }; speechSynthesis.speak(u); yo.u = u }) }
   else await leer()
   if (yo.vivo) { yo.termino = true; yo.listo?.(); snd.bajar(false) }
+}
+// Sin historia todavía: se levanta el tubo, se oye el tono y se ofrece contarla
+function levantar(i, r, orden) {
+  vid.pause(); contando = { vivo: true, i, k: 0, id: r.id, mudo: true, termino: true }
+  if (orden) mandar({ tipo: 'telefono', id: r.id, k: 0 }); snd.clic(); snd.bajar(true); snd.tono(true); mundo.descolgar(i); osd.estado('ESCUCHA'); document.body.classList.add('cuenta'); $('#relato').hidden = false
+  subtitulo('Todavía nadie contó la historia de este recuerdo.'); $('#voces').replaceChildren(); $('#fuente').hidden = true; $('#otra-voz').textContent = 'Contar la historia'; $('#otra-voz').hidden = PROY
 }
 const terminaDeContar = () => new Promise(ok => { const c = contando; if (!c || c.termino) return ok(); c.listo = ok; const t = setInterval(() => { if (!c.vivo) { clearInterval(t); ok() } }, 200) })
 function colgar(orden = true) { if (!contando) return; if (orden) mandar({ tipo: 'colgar' }); callar(); contando = null; snd.clic(); mundo.colgar(); subtitulo(''); $('#relato').hidden = true; document.body.classList.remove('cuenta'); osd.estado('PLAY') }
@@ -429,6 +435,12 @@ $('#ed-fecha').onsubmit = async e => {
     cerrarFecha(); await refrescar(id); ultimoFrente = null; rotular(true); avisar(`Fecha guardada: ${verFecha(r.fecha)}`)
   } catch (q) { er.textContent = q.message }
 }
+
+// ---------- la barra de abajo se asoma solo cuando se la busca ----------
+const asoma = si => document.body.classList.toggle('abajo', si)
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') asoma(e.clientY > innerHeight - (document.body.classList.contains('abajo') ? 190 : 90)) })
+$('#b-mas').onclick = () => asoma(true)
+$('#lienzo').addEventListener('pointerdown', () => asoma(false))
 
 // ---------- latido ----------
 let ant = performance.now(), mirado = -1, tMirada = 0

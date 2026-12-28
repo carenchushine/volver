@@ -276,3 +276,9 @@ html body #videoteca .casete .entrar:hover img{filter:none}
 .portada #b-fecha,.viaja #b-fecha,.lobby #b-fecha,.proyecta #b-fecha,.cerca #b-fecha,.cuenta #b-fecha,.saliendo #b-fecha,.fechando #b-fecha,.lobby #ed-fecha,.viaja #ed-fecha{display:none}
 .quieto #b-fecha{opacity:.25}
 @media (max-width:760px){#b-fecha{top:104px}#ed-fecha{top:104px}}
+
+/* la barra y los años se asoman solo cuando se los busca */
+body:not(.abajo) #barra,body:not(.abajo) #linea{opacity:0;visibility:hidden}
+body:not(.abajo) #barra:focus-within,body:not(.abajo) #linea:focus-within{opacity:1;visibility:visible}
+#b-mas{position:fixed;z-index:2;right:12px;bottom:max(12px,env(safe-area-inset-bottom));font-size:.7em;min-height:34px;opacity:.75}
+.abajo #b-mas,.portada #b-mas,.viaja #b-mas,.cuenta #b-mas,.cerca #b-mas,.proyecta #b-mas,.quieto #b-mas,body.lobby #b-mas,body.mapa #b-mas{display:none}

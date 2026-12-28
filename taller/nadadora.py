@@ -22,6 +22,7 @@ def objeto(nombre, padre, en, bm, mats):
     for m in mats: me.materials.append(m)
     o = bpy.data.objects.new(nombre, me); bpy.context.collection.objects.link(o); o.parent = padre; o.location = en
     for p in me.polygons: p.use_smooth = True
+    s = o.modifiers.new('suave', 'SUBSURF'); s.levels = s.render_levels = 1
     return o
 
 N = 28
@@ -95,22 +96,24 @@ casco((0, .03, .16), (.093, .086, .1), lambda c: c.y < .02)
 cabeza = objeto('cabeza', torso, (0, 0, .5), bm, [PIEL, LABIO, OSCURO, PELO])
 
 # mechones sueltos, en tres tramos cada uno, para que ondeen en el agua
-for k, (x, y, z, ancho) in enumerate([(-.046, .052, .2, .074), (0, .07, .2, .094), (.046, .052, .2, .074), (-.028, .068, .16, .072), (.028, .068, .16, .072)]):
+for k, (x, y, z, ancho) in enumerate([(-.052, .05, .2, .05), (0, .075, .205, .074), (.052, .05, .2, .05), (-.028, .07, .165, .06), (.028, .07, .165, .06), (-.062, .02, .18, .034), (.062, .02, .18, .034), (-.016, .082, .19, .046), (.016, .082, .19, .046)]):
     padre, en = cabeza, (x, y, z)
-    for t in range(3):
-        a, b = ancho * (1 - t * .17), ancho * (1 - (t + 1) * .17)
+    for t in range(4):
+        a, b = ancho * (1 - t * .14), ancho * (1 - (t + 1) * .14)
         bm = bmesh.new()
-        loft(bm, [(.035, a * .8, a * .3, 0, 0), (-.04, a, a * .34, 0, .006), (-.11, (a + b) / 2, b * .3, 0, .008), (-.16, b * (.5 if t == 2 else .85), b * .2, 0, .004)], tapas=(t == 2))
+        loft(bm, [(.035, a * .8, a * .3, 0, 0), (-.04, a, a * .34, 0, .006), (-.11, (a + b) / 2, b * .3, 0, .008), (-.16, b * (.3 if t == 3 else .85), b * .2, 0, .004)], tapas=(t == 3))
         padre = objeto(f'pelo{k}_{t}', padre, en, bm, [PELO]); en = (0, 0, -.125)
 
 for lado, s in (('I', 1), ('D', -1)):
     bm = bmesh.new()
     loft(bm, [(.012, .046, .046, 0, 0), (-.04, .044, .042, 0, 0), (-.12, .034, .033, 0, 0), (-.21, .029, .029, 0, 0), (-.285, .027, .027, 0, 0)])
+    bola(bm, (0, 0, -.002), (.047, .047, .047), 0, 14)
     brazo = objeto('brazo' + lado, torso, (.172 * s, 0, .442), bm, [PIEL])
     bm = bmesh.new()
     loft(bm, [(.01, .027, .027, 0, 0), (-.06, .031, .029, 0, 0), (-.15, .023, .02, 0, 0), (-.25, .017, .013, 0, 0)])
     loft(bm, [(-.245, .019, .011, 0, 0), (-.29, .033, .013, 0, 0), (-.335, .031, .01, 0, 0), (-.385, .02, .006, 0, 0), (-.405, .01, .004, 0, 0)])
     loft(bm, [(-.265, .01, .008, -.028 * s, -.004), (-.31, .009, .007, -.045 * s, -.012), (-.34, .006, .005, -.052 * s, -.016)])
+    bola(bm, (0, 0, 0), (.029, .029, .032), 0, 12)
     ante = objeto('antebrazo' + lado, brazo, (0, 0, -.285), bm, [PIEL])
     bm = bmesh.new()
     loft(bm, [(.03, .07, .072, 0, .004), (-.06, .068, .07, 0, .004), (-.16, .056, .058, 0, .002), (-.28, .042, .044, 0, 0), (-.37, .037, .04, 0, 0), (-.43, .036, .039, 0, 0)])

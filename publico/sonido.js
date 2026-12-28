@@ -10,6 +10,12 @@ export const clic = () => { golpe(1500, .05, .5); golpe(420, .09, .5, 'bandpass'
 // Sin ruido de fondo: el ambiente vuelve en la fase de lugares. La nieve ya no suena.
 export const nieve = () => {}
 export function disco(n) { for (let i = 0; i <= n; i++) golpe(2300, .025, .22, 'bandpass', 3, .15 + i * .075) }
+// Tono de línea (425 Hz) al descolgar un teléfono que todavía no tiene relato
+let linea
+export function tono(si) {
+  if (linea) { linea.g.gain.setTargetAtTime(0, c.currentTime, .03); linea.o.stop(c.currentTime + .2); linea = null }
+  if (!si || !c) return; const o = c.createOscillator(), g = gan(0); o.frequency.value = 425; cadena(o, g, maestro); g.gain.setTargetAtTime(.07, c.currentTime + .3, .05); o.start(); linea = { o, g }
+}
 export function timbre() { if (!c) return; const t = c.currentTime, g = gan(0), am = gan(.5), l = c.createOscillator(); l.frequency.value = 21; l.type = 'square'; cadena(l, gan(.5), am.gain); for (const f of [1180, 1490, 2960]) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(am); o.start(t); o.stop(t + 1.3) } cadena(am, g, maestro); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .02); g.gain.setValueAtTime(.07, t + .95); g.gain.exponentialRampToValueAtTime(.0001, t + 1.25); l.start(t); l.stop(t + 1.3) }
 // Viaje: motor grave o pasos sueltos. Nada de ruido continuo.
 export function andar(v) {
