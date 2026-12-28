@@ -2,6 +2,9 @@
 
 **Espacio inmersivo 3D para fotografías, videos y relatos orales — local-first, proyectable y sin dependencias externas.**
 
+> **▶ Demo online interactiva (sin instalar nada):** https://carenchushine.github.io/volver/  
+> **📄 Presentación Image Campus (PDF):** [docs/PRESENTACION_IMAGE_CAMPUS.pdf](docs/PRESENTACION_IMAGE_CAMPUS.pdf)
+
 *Volver* convierte cada fotografía en una sala habitable que te rodea. Podés girar 360°, recorrer un **salón submarino de puertas** pintadas por año, **viajar en el tiempo** según la fecha de cada imagen a bordo de vehículos de época (carreta, sulky, Kombi o Volkswagen Gol de los 90) y **descolgar un teléfono de disco** para escuchar hasta nueve voces distintas por fotografía.
 
 ![Escena de ejemplo de Volver — Campo del molino](publico/ejemplos/molino.jpg)
